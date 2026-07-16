@@ -1,0 +1,7 @@
+config.json
+content.json
+history.json
+lists/*
+image_sequence/
+!image_sequence/.gitkeep
+*.test.json

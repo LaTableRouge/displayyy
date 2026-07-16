@@ -1,0 +1,43 @@
+{
+  "intro": "Let's discover or rediscover:",
+  "intro_options": [
+    "Let's discover or rediscover:",
+    "Three picks for today:",
+    "Today, I suggest:",
+    "To watch, to listen, to follow:",
+    "Today's selection:",
+    "For today:"
+  ],
+  "font": {
+    "title_size": 80,
+    "text_size_max": 60,
+    "text_size_min": 40
+  },
+  "display": {
+    "show": {
+      "albums": true,
+      "movies": true,
+      "shows": true
+    }
+  },
+  "battery": {
+    "show_only_when_low": true,
+    "low_threshold_percent": 20
+  },
+  "layout": {
+    "margin_x": 80,
+    "intro_gap": 80,
+    "item_block_gap": 26,
+    "item_max_lines": 2,
+    "text_pad": 36,
+    "text_border": 4
+  },
+  "background": {
+    "sequence_dir": "image_sequence"
+  },
+  "epaper": {
+    "backend": "it8951",
+    "vcom": -1.25,
+    "waveshare_module": "epd7in8_V2"
+  }
+}

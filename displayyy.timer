@@ -1,0 +1,11 @@
+[Unit]
+Description=Run Displayyy refresh daily at 00:05
+
+[Timer]
+OnBootSec=2min
+OnCalendar=*-*-* 00:05:00
+Persistent=true
+Unit=displayyy.service
+
+[Install]
+WantedBy=timers.target

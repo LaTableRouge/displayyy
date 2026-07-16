@@ -1,0 +1,68 @@
+{
+  "albums": [
+    {
+      "title": "Discovery",
+      "creator": "Daft Punk"
+    },
+    {
+      "title": "In Rainbows",
+      "creator": "Radiohead"
+    },
+    {
+      "title": "Random Access Memories",
+      "creator": "Daft Punk"
+    },
+    {
+      "title": "The Electric Warlock Acid Witch Satanic Orgy Celebration Dispenser",
+      "creator": "Rob Zombie"
+    },
+    {
+      "title": "The Rise and Fall of Ziggy Stardust and the Spiders from Mars",
+      "creator": "David Bowie"
+    }
+  ],
+  "movies": [
+    {
+      "title": "Arrival",
+      "creator": "Denis Villeneuve"
+    },
+    {
+      "title": "Her",
+      "creator": "Spike Jonze"
+    },
+    {
+      "title": "Parasite",
+      "creator": "Bong Joon-ho"
+    },
+    {
+      "title": "Dr. Strangelove or: How I Learned to Stop Worrying and Love the Bomb",
+      "creator": "Stanley Kubrick"
+    },
+    {
+      "title": "Birdman or (The Unexpected Virtue of Ignorance)",
+      "creator": "Alejandro G. Inarritu"
+    }
+  ],
+  "shows": [
+    {
+      "title": "Severance",
+      "creator": "Dan Erickson"
+    },
+    {
+      "title": "Dark",
+      "creator": "Baran bo Odar"
+    },
+    {
+      "title": "The Bear",
+      "creator": "Christopher Storer"
+    },
+    {
+      "title": "The End of the F***ing World",
+      "creator": "Charlie Covell"
+    },
+    {
+      "title": "The Haunting of Hill House",
+      "creator": "Mike Flanagan"
+    }
+  ]
+}
