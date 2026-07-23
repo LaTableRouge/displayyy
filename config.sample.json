@@ -1,21 +1,21 @@
 {
-  "intro": "Let's discover or rediscover:",
+  "intro": "À découvrir ou à redécouvrir :",
   "intro_options": [
-    "Let's discover or rediscover:",
-    "Three picks for today:",
-    "Today, I suggest:",
-    "To watch, to listen, to follow:",
-    "Today's selection:",
-    "For today:"
+    "À découvrir ou à redécouvrir :",
+    "Aujourd'hui, je te propose :",
+    "À regarder, à écouter, à suivre :",
+    "La sélection du jour :",
+    "Pour aujourd'hui :"
   ],
   "font": {
-    "title_size": 80,
-    "text_size_max": 60,
-    "text_size_min": 40
+    "title_size": 70,
+    "text_size_max": 55,
+    "text_size_min": 35
   },
   "display": {
     "show": {
       "albums": true,
+      "tracks": true,
       "movies": true,
       "shows": true
     }
@@ -34,6 +34,10 @@
   },
   "background": {
     "sequence_dir": "image_sequence"
+  },
+  "refresh": {
+    "every": "day",
+    "at": "00:05"
   },
   "epaper": {
     "backend": "it8951",

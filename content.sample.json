@@ -64,5 +64,27 @@
       "title": "The Haunting of Hill House",
       "creator": "Mike Flanagan"
     }
+  ],
+  "tracks": [
+    {
+      "title": "Nxde",
+      "creator": "(G)I-DLE"
+    },
+    {
+      "title": "I'm Not In Love",
+      "creator": "10cc"
+    },
+    {
+      "title": "Changes",
+      "creator": "2Pac, Talent"
+    },
+    {
+      "title": "California Love (Original Version)",
+      "creator": "2Pac, Roger Troutman, Dr. Dre"
+    },
+    {
+      "title": "Teeth",
+      "creator": "5 Seconds of Summer"
+    }
   ]
 }

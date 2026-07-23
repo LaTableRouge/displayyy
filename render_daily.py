@@ -92,6 +92,7 @@ def default_config() -> Dict:
         "display": {
             "show": {
                 "albums": True,
+                "tracks": True,
                 "movies": True,
                 "shows": True,
             }
@@ -110,6 +111,10 @@ def default_config() -> Dict:
         },
         "background": {
             "sequence_dir": "image_sequence",
+        },
+        "refresh": {
+            "every": "day",
+            "at": "00:05",
         },
         "epaper": {
             "backend": "it8951",
@@ -139,8 +144,15 @@ def load_config(path: Path) -> Dict:
 
 def validate_config(cfg: Dict) -> None:
     show = cfg["display"]["show"]
-    if not (show.get("albums") or show.get("movies") or show.get("shows")):
-        raise ValueError("At least one of display.show.albums/movies/shows must be true.")
+    if not (
+        show.get("albums")
+        or show.get("tracks")
+        or show.get("movies")
+        or show.get("shows")
+    ):
+        raise ValueError(
+            "At least one of display.show.albums/tracks/movies/shows must be true."
+        )
     font_cfg = cfg["font"]
     if int(font_cfg["text_size_min"]) < 10:
         raise ValueError("config.font.text_size_min must be >= 10.")
@@ -151,6 +163,36 @@ def validate_config(cfg: Dict) -> None:
     backend = str(cfg.get("epaper", {}).get("backend", "it8951")).strip().lower()
     if backend not in ("it8951", "waveshare_epd"):
         raise ValueError("config.epaper.backend must be 'it8951' or 'waveshare_epd'.")
+    every = str(cfg.get("refresh", {}).get("every", "day")).strip().lower()
+    if every not in ("minute", "hour", "day"):
+        raise ValueError("config.refresh.every must be 'minute', 'hour', or 'day'.")
+
+
+def refresh_every(cfg: Dict) -> str:
+    return str(cfg.get("refresh", {}).get("every", "day")).strip().lower()
+
+
+def period_key(every: str, now: Optional[dt.datetime] = None) -> str:
+    """History key for this refresh period (new picks when the period changes)."""
+    when = now or dt.datetime.now()
+    if every == "minute":
+        return when.strftime("%Y-%m-%dT%H:%M")
+    if every == "hour":
+        return when.strftime("%Y-%m-%dT%H")
+    return when.date().isoformat()
+
+
+def parse_period_key(key: str) -> Optional[dt.datetime]:
+    for fmt in ("%Y-%m-%dT%H:%M", "%Y-%m-%dT%H", "%Y-%m-%d"):
+        try:
+            return dt.datetime.strptime(key, fmt)
+        except ValueError:
+            continue
+    return None
+
+
+def stable_seed_for_period(key: str) -> int:
+    return int(hashlib.sha1(key.encode("utf-8")).hexdigest()[:8], 16)
 
 
 def load_font(size: int) -> ImageFont.ImageFont:
@@ -183,21 +225,20 @@ def pick_one(
     category: str,
     rng: random.Random,
     history: Dict,
-    today: dt.date,
+    now: dt.datetime,
     max_history_days: int,
 ) -> Dict:
     if not pool:
         raise ValueError(f"Category '{category}' is empty.")
 
     daily = history.get("daily", {})
-    cutoff = today - dt.timedelta(days=max_history_days)
+    cutoff = now - dt.timedelta(days=max_history_days)
     recent_keys = set()
     for day_str, picks in daily.items():
-        try:
-            day = dt.date.fromisoformat(day_str)
-        except ValueError:
+        period_dt = parse_period_key(day_str)
+        if period_dt is None:
             continue
-        if day >= cutoff and category in picks:
+        if period_dt >= cutoff and category in picks:
             recent_keys.add(picks[category].get("key"))
 
     candidates = [i for i in pool if item_key(i) not in recent_keys]
@@ -243,7 +284,12 @@ def log_daily_console(cfg: Dict, today: dt.date, picks: Dict[str, Dict]) -> None
     """Print the same intro and item lines as the e-paper layout (for systemd logs)."""
     print(choose_intro(cfg, today))
     show_cfg = cfg["display"]["show"]
-    for prefix, key in (("Album:", "albums"), ("Movie:", "movies"), ("Shows:", "shows")):
+    for prefix, key in (
+        ("Album :", "albums"),
+        ("Musique :", "tracks"),
+        ("Film :", "movies"),
+        ("Série :", "shows"),
+    ):
         if not show_cfg.get(key):
             continue
         print(format_line(prefix, picks[key]))
@@ -353,12 +399,12 @@ def list_sequence_frames(sequence_dir: Path) -> List[Path]:
 
 
 def pick_frame_from_history(
-    frames: List[Path], today: dt.date, history: Dict
+    frames: List[Path], period: str, history: Dict
 ) -> Optional[Tuple[Path, int]]:
     """
-    One frame per calendar day, tracked in history.json:
-      "sequence": { "day": "YYYY-MM-DD", "index": 0 }
-    Same day → same frame. New day → next frame (loops).
+    One frame per refresh period, tracked in history.json:
+      "sequence": { "day": "<period-key>", "index": 0 }
+    Same period → same frame. New period → next frame (loops).
     First run ever → index 0.
     """
     if not frames:
@@ -370,15 +416,14 @@ def pick_frame_from_history(
     except (TypeError, ValueError):
         last_index = -1
 
-    day_key = today.isoformat()
-    if last_day == day_key and 0 <= last_index < len(frames):
+    if last_day == period and 0 <= last_index < len(frames):
         index = last_index
     elif last_day and 0 <= last_index < len(frames):
         index = (last_index + 1) % len(frames)
     else:
         index = 0
 
-    history["sequence"] = {"day": day_key, "index": index, "file": frames[index].name}
+    history["sequence"] = {"day": period, "index": index, "file": frames[index].name}
     return frames[index], index
 
 
@@ -432,7 +477,12 @@ def build_image(
     blocks: List[Tuple[ImageFont.ImageFont, List[str], int]] = []
     blocks.append((font_title, [intro], intro_gap))
 
-    for prefix, key in (("Album:", "albums"), ("Movie:", "movies"), ("Shows:", "shows")):
+    for prefix, key in (
+        ("Album :", "albums"),
+        ("Musique :", "tracks"),
+        ("Film :", "movies"),
+        ("Série :", "shows"),
+    ):
         if not show_cfg.get(key):
             continue
         line_text = format_line(prefix, picks[key])
@@ -551,16 +601,20 @@ def main() -> int:
     print("ready")
     data = load_json(json_path)
     history = load_history(history_path)
-    today = dt.date.today()
-    day_key = today.isoformat()
+    now = dt.datetime.now()
+    today = now.date()
+    every = refresh_every(cfg)
+    day_key = period_key(every, now)
     enabled_categories = [
-        c for c in ("albums", "movies", "shows") if bool(cfg["display"]["show"].get(c))
+        c
+        for c in ("albums", "tracks", "movies", "shows")
+        if bool(cfg["display"]["show"].get(c))
     ]
 
     if day_key in history.get("daily", {}):
         picks = history["daily"][day_key]
     else:
-        seed = stable_seed_for_day(today)
+        seed = stable_seed_for_period(day_key)
         rng = random.Random(seed)
         picks = {}
         for category in enabled_categories:
@@ -569,7 +623,7 @@ def main() -> int:
                 category,
                 rng,
                 history,
-                today,
+                now,
                 args.max_history_days,
             )
             picks[category] = {"item": picked, "key": item_key(picked)}
@@ -577,20 +631,21 @@ def main() -> int:
 
     for category in enabled_categories:
         if category not in picks:
-            seed = stable_seed_for_day(today)
+            seed = stable_seed_for_period(day_key)
             rng = random.Random(seed + len(category))
             picked = pick_one(
                 data.get(category, []),
                 category,
                 rng,
                 history,
-                today,
+                now,
                 args.max_history_days,
             )
             picks[category] = {"item": picked, "key": item_key(picked)}
             history.setdefault("daily", {})[day_key] = picks
 
     picked_items = {category: picks[category]["item"] for category in enabled_categories}
+    print(f"Refresh: every={every} period={day_key}")
     log_daily_console(cfg, today, picked_items)
 
     background = None
@@ -598,7 +653,7 @@ def main() -> int:
     if not sequence_dir.is_absolute():
         sequence_dir = Path.cwd() / sequence_dir
     frames = list_sequence_frames(sequence_dir)
-    picked_frame = pick_frame_from_history(frames, today, history)
+    picked_frame = pick_frame_from_history(frames, day_key, history)
     if picked_frame is not None:
         frame_path, day_index = picked_frame
         print(f"Frame: {frame_path.name} ({day_index + 1}/{len(frames)})")

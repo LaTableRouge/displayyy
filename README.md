@@ -1,6 +1,6 @@
 # Displayyy — daily media picks on e-paper
 
-A Raspberry Pi Zero 2 W + Waveshare 7.8" e-paper (IT8951) device that shows **one album**, **one movie**, and **one show** each day, chosen from a local JSON library.
+A Raspberry Pi Zero 2 W + Waveshare 7.8" e-paper (IT8951) device that shows **one album**, **one track**, **one movie**, and **one show** each day, chosen from a local JSON library.
 
 ---
 
@@ -105,18 +105,35 @@ python3 render_daily.py --config config.json --json content.json --history histo
 - [ ] Screen shows intro + picks (+ background frame if sequence is present)
 - [ ] Optional — restart animation at frame 1: remove the `"sequence"` block from `history.json`, then run again
 
-### 8. Daily schedule (00:05 + after boot)
+### 8. Schedule (from `config.refresh`)
+
+In `config.json`:
+
+```json
+"refresh": {
+  "every": "day",
+  "at": "00:05"
+}
+```
+
+| `every` | Meaning |
+|---------|---------|
+| `day` | Once per day at `at` (default `00:05`) |
+| `hour` | Every hour |
+| `minute` | Every minute (heavy on e-paper; for testing) |
+
+Each period gets **new picks** + next background frame.
 
 - [ ] Install timer:
 
 ```bash
 sudo cp ~/displayyy/displayyy.service ~/displayyy/displayyy.timer /etc/systemd/system/
-sudo python3 ~/displayyy/apply_schedule.py --restart
+sudo python3 ~/displayyy/apply_schedule.py --config ~/displayyy/config.json --restart
 timedatectl
 sudo systemctl list-timers | grep displayyy
 ```
 
-- [ ] Next run around **00:05** local time (plus ~2 min after each boot)
+After changing `refresh.every`, re-run `apply_schedule.py --restart` on the Pi.
 
 ---
 
@@ -134,17 +151,18 @@ sudo systemctl list-timers | grep displayyy
 
 ### Software behaviour
 
-1. **Boot** → after ~2 minutes, `displayyy.timer` runs once; then every day at **00:05**.
-2. **`render_daily.py`**: picks album / movie / show for the date, builds 1872×1404 image, optional Bad Apple frame from `image_sequence/` (one per day via `history.json` → `sequence`), white text plate, writes IT8951, then sleeps the controller.
+1. **Boot** → after ~2 minutes, `displayyy.timer` runs once; then on the schedule from `config.refresh.every` (`day` / `hour` / `minute`).
+2. **`render_daily.py`**: picks album / track / movie / show for the current period, builds 1872×1404 image, optional Bad Apple frame from `image_sequence/` (one per period via `history.json` → `sequence`), white text plate, writes IT8951, then sleeps the controller.
 3. Between refreshes the panel holds the image; the Pi stays on (Linux idle).
 
 ### Content rules
 
 | Category | Fields | On screen |
 |----------|--------|-----------|
-| **albums** | `title`, `creator` | `Album: Title - Artist` |
-| **movies** | `title` | `Movie: Title` |
-| **shows** | `title` | `Shows: Title` |
+| **albums** | `title`, `creator` | `Album : Title - Artist` |
+| **tracks** | `title`, `creator` | `Musique : Song - Artist` |
+| **movies** | `title` | `Film : Title` |
+| **shows** | `title` | `Série : Title` |
 
 Build `content.json` on a PC with `lists/generate_content.ps1`, then copy to the Pi.
 
@@ -153,7 +171,7 @@ Build `content.json` on a PC with `lists/generate_content.ps1`, then copy to the
 | File | Purpose |
 |------|---------|
 | `render_daily.py` | Pick, render, optional e-paper write |
-| `apply_schedule.py` | Install `displayyy.timer` (daily 00:05 + boot) |
+| `apply_schedule.py` | Install `displayyy.timer` from `config.refresh` |
 | `config.sample.json` | Sample settings |
 | `content.sample.json` | Sample library |
 | `displayyy.service` / `displayyy.timer` | systemd oneshot + schedule |
@@ -195,7 +213,7 @@ Lower later: halt between days, Wi‑Fi off when idle, unplug HDMI when not deve
 |                                                           |
 |                 Album: Dookie - Green Day                 |
 |                   Movie: Drive My Car                     |
-|                     Shows: Severance                      |
+|                     Show: Severance                       |
 |                                                           |
 +-----------------------------------------------------------+
 ```

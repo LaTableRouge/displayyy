@@ -1,28 +1,21 @@
 #!/usr/bin/env python3
 import argparse
+import json
 import subprocess
 from pathlib import Path
 
 
-# Daily at 00:05 local time + once shortly after boot.
-# Content picks use calendar date in render_daily.py; this only controls when the screen refreshes.
-TIMER_TEMPLATE = """[Unit]
-Description=Run Displayyy refresh daily at 00:05
-
-[Timer]
-OnBootSec=2min
-OnCalendar=*-*-* 00:05:00
-Persistent=true
-Unit=displayyy.service
-
-[Install]
-WantedBy=timers.target
-"""
+REFRESH_EVERY = ("minute", "hour", "day")
 
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description="Write displayyy.timer (daily at 00:05 + shortly after boot)."
+        description="Write displayyy.timer from config.json refresh.every (minute|hour|day)."
+    )
+    parser.add_argument(
+        "--config",
+        default="config.json",
+        help="Path to config JSON (default: ./config.json).",
     )
     parser.add_argument(
         "--timer-path",
@@ -37,11 +30,69 @@ def parse_args() -> argparse.Namespace:
     return parser.parse_args()
 
 
+def load_refresh_every(config_path: Path) -> str:
+    every = "day"
+    if config_path.is_file():
+        with config_path.open("r", encoding="utf-8-sig") as f:
+            cfg = json.load(f)
+        every = str(cfg.get("refresh", {}).get("every", "day")).strip().lower()
+    if every not in REFRESH_EVERY:
+        raise ValueError(
+            f"config.refresh.every must be one of {REFRESH_EVERY}, got {every!r}"
+        )
+    return every
+
+
+def timer_calendar(every: str, at: str = "00:05") -> str:
+    if every == "minute":
+        return "minutely"
+    if every == "hour":
+        return "hourly"
+    # day
+    hour, minute = 0, 5
+    parts = at.strip().split(":")
+    if len(parts) >= 2:
+        hour = int(parts[0])
+        minute = int(parts[1])
+    return f"*-*-* {hour:02d}:{minute:02d}:00"
+
+
+def build_timer(every: str, at: str = "00:05") -> str:
+    calendar = timer_calendar(every, at)
+    labels = {"minute": "every minute", "hour": "every hour", "day": f"daily at {at}"}
+    label = labels[every]
+    return f"""[Unit]
+Description=Run Displayyy refresh ({label})
+
+[Timer]
+OnBootSec=2min
+OnCalendar={calendar}
+Persistent=true
+Unit=displayyy.service
+
+[Install]
+WantedBy=timers.target
+"""
+
+
 def main() -> int:
     args = parse_args()
+    config_path = Path(args.config)
+    if not config_path.is_absolute():
+        config_path = Path.cwd() / config_path
+
+    every = load_refresh_every(config_path)
+    at = "00:05"
+    if config_path.is_file():
+        with config_path.open("r", encoding="utf-8-sig") as f:
+            cfg = json.load(f)
+        at = str(cfg.get("refresh", {}).get("at", "00:05")).strip() or "00:05"
+
+    timer_text = build_timer(every, at)
     timer_path = Path(args.timer_path)
-    timer_path.write_text(TIMER_TEMPLATE, encoding="utf-8")
-    print(f"Wrote timer: {timer_path} (OnCalendar=*-*-* 00:05:00, OnBootSec=2min)")
+    timer_path.write_text(timer_text, encoding="utf-8")
+    calendar = timer_calendar(every, at)
+    print(f"Wrote timer: {timer_path} (refresh.every={every}, OnCalendar={calendar}, OnBootSec=2min)")
 
     if args.restart:
         subprocess.run(["systemctl", "daemon-reload"], check=True)

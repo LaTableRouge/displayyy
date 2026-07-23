@@ -1,5 +1,5 @@
 [Unit]
-Description=Run Displayyy refresh daily at 00:05
+Description=Run Displayyy refresh (daily at 00:05)
 
 [Timer]
 OnBootSec=2min
