@@ -3,13 +3,26 @@ import argparse
 import datetime as dt
 import hashlib
 import json
+import os
 import random
 import re
 import subprocess
+import sys
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
 from PIL import Image, ImageDraw, ImageFont
+
+# Same folder as this script (works when run as python3 app/render_daily.py)
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from hat_uart import BatteryStatus, read_battery_status  # noqa: E402
+
+CATEGORY_LINES = (
+    ("Album :", "albums"),
+    ("Musique :", "tracks"),
+    ("Film :", "movies"),
+    ("Série :", "shows"),
+)
 
 
 def parse_args() -> argparse.Namespace:
@@ -51,6 +64,28 @@ def parse_args() -> argparse.Namespace:
         default=None,
         help="Override config epaper.vcom for IT8951 (printed on FPC, e.g. -1.25).",
     )
+    parser.add_argument(
+        "--shutdown-after-refresh",
+        action="store_true",
+        help="Shut down the Pi after a successful e-paper write (overrides config).",
+    )
+    parser.add_argument(
+        "--no-shutdown-after-refresh",
+        action="store_true",
+        help="Do not shut down after refresh even if config.power.shutdown_after_refresh is true.",
+    )
+    parser.add_argument(
+        "--battery-percent",
+        type=int,
+        default=None,
+        metavar="N",
+        help="Override battery %% for testing (e.g. 15 to force the low-battery icon).",
+    )
+    parser.add_argument(
+        "--battery-absent",
+        action="store_true",
+        help="Force the no-battery icon (for testing).",
+    )
     return parser.parse_args()
 
 
@@ -63,8 +98,7 @@ def load_json(path: Path) -> Dict:
 def load_history(path: Path) -> Dict:
     if not path.exists():
         return {"daily": {}}
-    with path.open("r", encoding="utf-8-sig") as f:
-        return json.load(f)
+    return load_json(path)
 
 
 def save_history(path: Path, data: Dict) -> None:
@@ -95,11 +129,22 @@ def default_config() -> Dict:
                 "tracks": True,
                 "movies": True,
                 "shows": True,
-            }
+            },
+            # 0 = normal, 180 = upside-down (mount flip)
+            "rotate": 0,
         },
         "battery": {
             "show_only_when_low": True,
             "low_threshold_percent": 20,
+            "uart": {
+                "device": "/dev/serial0",
+                "baud": 115200,
+                "timeout_seconds": 4,
+                "voltage_min": 3.3,
+                "voltage_max": 4.2,
+                "voltage_absent_max": 3.0,
+                "usb_voltage_threshold": 4.5,
+            },
         },
         "layout": {
             "margin_x": 80,
@@ -115,6 +160,9 @@ def default_config() -> Dict:
         "refresh": {
             "every": "day",
             "at": "00:05",
+        },
+        "power": {
+            "shutdown_after_refresh": False,
         },
         "epaper": {
             "backend": "it8951",
@@ -166,6 +214,9 @@ def validate_config(cfg: Dict) -> None:
     every = str(cfg.get("refresh", {}).get("every", "day")).strip().lower()
     if every not in ("minute", "hour", "day"):
         raise ValueError("config.refresh.every must be 'minute', 'hour', or 'day'.")
+    rotate = int(cfg.get("display", {}).get("rotate", 0))
+    if rotate not in (0, 180):
+        raise ValueError("config.display.rotate must be 0 or 180.")
 
 
 def refresh_every(cfg: Dict) -> str:
@@ -248,24 +299,82 @@ def pick_one(
     return picked
 
 
-def get_battery_percent() -> Optional[int]:
-    try:
-        out = subprocess.check_output(
-            ["vcgencmd", "get_throttled"],
-            stderr=subprocess.DEVNULL,
-            text=True,
-        ).strip()
-        _ = out
-    except Exception:
-        pass
+def get_battery_status(cfg: Optional[Dict] = None) -> BatteryStatus:
+    """Battery state from HAT UART (Vin_Voltage). Optional sysfs BAT0 if present."""
+    battery_cfg = (cfg or {}).get("battery", {})
+    if battery_cfg.get("enabled") is False:
+        return BatteryStatus("unknown")
 
     cap = Path("/sys/class/power_supply/BAT0/capacity")
     if cap.exists():
         try:
-            return int(cap.read_text(encoding="utf-8").strip())
+            pct = int(cap.read_text(encoding="utf-8").strip())
+            state = "low" if pct <= int(battery_cfg.get("low_threshold_percent", 20)) else "ok"
+            return BatteryStatus(state, percent=pct)
         except Exception:
-            return None
-    return None
+            pass
+
+    uart_cfg = battery_cfg.get("uart", {})
+    device = uart_cfg.get("device")
+    try:
+        return read_battery_status(
+            device=str(device).strip() if device else None,
+            baud=int(uart_cfg.get("baud", 115200)),
+            timeout_seconds=float(uart_cfg.get("timeout_seconds", 4)),
+            voltage_min=float(uart_cfg.get("voltage_min", 3.3)),
+            voltage_max=float(uart_cfg.get("voltage_max", 4.2)),
+            usb_voltage_threshold=float(uart_cfg.get("usb_voltage_threshold", 4.5)),
+            voltage_absent_max=float(uart_cfg.get("voltage_absent_max", 3.0)),
+            low_threshold_percent=int(battery_cfg.get("low_threshold_percent", 20)),
+        )
+    except Exception:
+        return BatteryStatus("unknown")
+
+
+def format_battery_log(status: BatteryStatus) -> str:
+    if status.state == "absent":
+        v = status.voltage_v
+        return f"absent (Vin={v:.2f}V)" if v is not None else "absent"
+    if status.percent is not None:
+        return f"{status.percent}% ({status.state})"
+    return status.state
+
+
+def should_shutdown_after_refresh(cfg: Dict, args: argparse.Namespace, wrote_epaper: bool) -> bool:
+    if args.no_shutdown_after_refresh or not wrote_epaper:
+        return False
+    if args.shutdown_after_refresh:
+        return True
+    return bool(cfg.get("power", {}).get("shutdown_after_refresh"))
+
+
+def request_system_shutdown() -> None:
+    """Halt OS so the Power Management HAT can cut 5V after soft shutdown."""
+    shutdown_cmds = (
+        ["/usr/sbin/shutdown", "-h", "now"],
+        ["/sbin/shutdown", "-h", "now"],
+    )
+    if os.geteuid() == 0:
+        candidates = shutdown_cmds + [["systemctl", "poweroff"]]
+    else:
+        # Avoid loginctl/systemctl — they prompt for polkit password in a service/SSH session.
+        candidates = (
+            ["sudo", "-n", "/usr/sbin/shutdown", "-h", "now"],
+            ["sudo", "-n", "/sbin/shutdown", "-h", "now"],
+        ) + shutdown_cmds
+
+    for cmd in candidates:
+        try:
+            result = subprocess.run(cmd, check=False)
+            if result.returncode == 0:
+                return
+        except FileNotFoundError:
+            continue
+    print(
+        "Shutdown failed: run once on the Pi:\n"
+        "  echo 'admin ALL=(ALL) NOPASSWD: /usr/sbin/shutdown, /sbin/shutdown' | sudo tee /etc/sudoers.d/displayyy\n"
+        "  sudo chmod 440 /etc/sudoers.d/displayyy"
+    )
 
 
 def format_line(prefix: str, item: Dict) -> str:
@@ -284,12 +393,7 @@ def log_daily_console(cfg: Dict, today: dt.date, picks: Dict[str, Dict]) -> None
     """Print the same intro and item lines as the e-paper layout (for systemd logs)."""
     print(choose_intro(cfg, today))
     show_cfg = cfg["display"]["show"]
-    for prefix, key in (
-        ("Album :", "albums"),
-        ("Musique :", "tracks"),
-        ("Film :", "movies"),
-        ("Série :", "shows"),
-    ):
+    for prefix, key in CATEGORY_LINES:
         if not show_cfg.get(key):
             continue
         print(format_line(prefix, picks[key]))
@@ -367,19 +471,38 @@ def choose_intro(cfg: Dict, today: dt.date) -> str:
 
 
 def draw_battery_low_icon(draw: ImageDraw.ImageDraw, x: int, y: int, scale: int = 1) -> None:
-    w, h = 44 * scale, 20 * scale
-    tip_w = 4 * scale
-    draw.rectangle((x, y, x + w, y + h), outline=0, width=max(1, scale))
-    draw.rectangle(
-        (x + w, y + (h // 3), x + w + tip_w, y + (2 * h // 3)),
-        outline=0,
-        fill=0,
-    )
+    body = _battery_body_rect(x, y, scale)
+    w, h = body[2] - body[0], body[3] - body[1]
+    draw.rectangle(body, outline=0, width=max(1, scale))
+    _draw_battery_tip(draw, body, scale)
     pad = 2 * scale
     draw.rectangle(
-        (x + pad, y + pad, x + (w * 2 // 10), y + h - pad),
+        (body[0] + pad, body[1] + pad, body[0] + (w * 2 // 10), body[3] - pad),
         fill=0,
     )
+
+
+def _battery_body_rect(x: int, y: int, scale: int) -> tuple[int, int, int, int]:
+    w, h = 44 * scale, 20 * scale
+    return (x, y, x + w, y + h)
+
+
+def _draw_battery_tip(draw: ImageDraw.ImageDraw, body: tuple[int, int, int, int], scale: int) -> None:
+    x0, y0, x1, y1 = body
+    h = y1 - y0
+    tip_w = 4 * scale
+    draw.rectangle((x1, y0 + (h // 3), x1 + tip_w, y0 + (2 * h // 3)), outline=0, fill=0)
+
+
+def draw_battery_absent_icon(draw: ImageDraw.ImageDraw, x: int, y: int, scale: int = 1) -> None:
+    """Battery outline with X — no cell connected."""
+    body = _battery_body_rect(x, y, scale)
+    draw.rectangle(body, outline=0, width=max(1, scale))
+    _draw_battery_tip(draw, body, scale)
+    pad = 5 * scale
+    x0, y0, x1, y1 = body
+    draw.line((x0 + pad, y0 + pad, x1 - pad, y1 - pad), fill=0, width=max(2, scale))
+    draw.line((x1 - pad, y0 + pad, x0 + pad, y1 - pad), fill=0, width=max(2, scale))
 
 
 def list_sequence_frames(sequence_dir: Path) -> List[Path]:
@@ -445,7 +568,7 @@ def build_image(
     cfg: Dict,
     today: dt.date,
     picks: Dict[str, Dict],
-    battery_percent: Optional[int],
+    battery_status,
     width: int,
     height: int,
     background: Optional[Image.Image] = None,
@@ -477,12 +600,7 @@ def build_image(
     blocks: List[Tuple[ImageFont.ImageFont, List[str], int]] = []
     blocks.append((font_title, [intro], intro_gap))
 
-    for prefix, key in (
-        ("Album :", "albums"),
-        ("Musique :", "tracks"),
-        ("Film :", "movies"),
-        ("Série :", "shows"),
-    ):
+    for prefix, key in CATEGORY_LINES:
         if not show_cfg.get(key):
             continue
         line_text = format_line(prefix, picks[key])
@@ -536,8 +654,20 @@ def build_image(
 
     low_threshold = int(battery_cfg["low_threshold_percent"])
     show_only_low = bool(battery_cfg["show_only_when_low"])
-    if battery_percent is not None and ((show_only_low and battery_percent <= low_threshold) or (not show_only_low)):
-        draw_battery_low_icon(draw, width - 180, 60, scale=2)
+    show_absent = bool(battery_cfg.get("show_absent_icon", True))
+    icon_x, icon_y, icon_scale = width - 180, 60, 2
+
+    if battery_status.state == "absent" and show_absent:
+        draw_battery_absent_icon(draw, icon_x, icon_y, scale=icon_scale)
+    elif battery_status.state == "low" or (
+        battery_status.percent is not None
+        and (
+            (show_only_low and battery_status.percent <= low_threshold)
+            or (not show_only_low)
+        )
+    ):
+        if battery_status.state != "usb":
+            draw_battery_low_icon(draw, icon_x, icon_y, scale=icon_scale)
     return img
 
 
@@ -611,38 +741,22 @@ def main() -> int:
         if bool(cfg["display"]["show"].get(c))
     ]
 
-    if day_key in history.get("daily", {}):
-        picks = history["daily"][day_key]
-    else:
-        seed = stable_seed_for_period(day_key)
-        rng = random.Random(seed)
-        picks = {}
-        for category in enabled_categories:
-            picked = pick_one(
-                data.get(category, []),
-                category,
-                rng,
-                history,
-                now,
-                args.max_history_days,
-            )
-            picks[category] = {"item": picked, "key": item_key(picked)}
-        history.setdefault("daily", {})[day_key] = picks
-
+    picks = dict(history.get("daily", {}).get(day_key, {}))
+    seed = stable_seed_for_period(day_key)
+    rng = random.Random(seed)
     for category in enabled_categories:
-        if category not in picks:
-            seed = stable_seed_for_period(day_key)
-            rng = random.Random(seed + len(category))
-            picked = pick_one(
-                data.get(category, []),
-                category,
-                rng,
-                history,
-                now,
-                args.max_history_days,
-            )
-            picks[category] = {"item": picked, "key": item_key(picked)}
-            history.setdefault("daily", {})[day_key] = picks
+        if category in picks:
+            continue
+        picked = pick_one(
+            data.get(category, []),
+            category,
+            rng,
+            history,
+            now,
+            args.max_history_days,
+        )
+        picks[category] = {"item": picked, "key": item_key(picked)}
+    history.setdefault("daily", {})[day_key] = picks
 
     picked_items = {category: picks[category]["item"] for category in enabled_categories}
     print(f"Refresh: every={every} period={day_key}")
@@ -661,16 +775,33 @@ def main() -> int:
     else:
         print(f"Frame: none (no images in {sequence_dir})")
 
-    battery = get_battery_percent()
+    if args.battery_absent:
+        battery_status = BatteryStatus("absent", voltage_v=0.0)
+        print("Battery: absent (override)")
+    elif args.battery_percent is not None:
+        pct = max(0, min(100, int(args.battery_percent)))
+        state = "low" if pct <= int(cfg.get("battery", {}).get("low_threshold_percent", 20)) else "ok"
+        battery_status = BatteryStatus(state, percent=pct)
+        print(f"Battery: {pct}% (override)")
+    else:
+        battery_status = get_battery_status(cfg)
+        if battery_status.state != "unknown":
+            print(f"Battery: {format_battery_log(battery_status)}")
     img = build_image(
         cfg=cfg,
         today=today,
         picks=picked_items,
-        battery_percent=battery,
+        battery_status=battery_status,
         width=args.width,
         height=args.height,
         background=background,
     )
+    rotate = int(cfg.get("display", {}).get("rotate", 0))
+    if rotate == 180:
+        # Pillow < 9 uses Image.ROTATE_180; newer uses Image.Transpose.ROTATE_180
+        rotate180 = getattr(getattr(Image, "Transpose", Image), "ROTATE_180", Image.ROTATE_180)
+        img = img.transpose(rotate180)
+        print("Display: rotate=180")
 
     if args.write_epaper:
         epaper_cfg = cfg.get("epaper", {})
@@ -687,8 +818,14 @@ def main() -> int:
             save_history(history_path, history)
             return 1
 
-    save_history(history_path, history)
+        save_history(history_path, history)
 
+        if should_shutdown_after_refresh(cfg, args, wrote_epaper=True):
+            print("Shutting down (power.shutdown_after_refresh).")
+            request_system_shutdown()
+        return 0
+
+    save_history(history_path, history)
     return 0
 
 

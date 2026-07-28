@@ -1,4 +1,4 @@
 Pillow>=10.0.0
-# IT8951 driver (7.8" HAT) — install on the Pi with:
+pyserial>=3.5
+# IT8951 (Pi only):
 #   pip3 install --break-system-packages "git+https://github.com/GregDMeyer/IT8951.git#egg=IT8951[rpi]"
-# or clone and: pip3 install --break-system-packages ./[rpi]

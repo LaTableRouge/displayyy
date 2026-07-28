@@ -6,7 +6,7 @@ Type=oneshot
 User=admin
 SupplementaryGroups=spi gpio
 WorkingDirectory=/home/admin/displayyy
-ExecStart=/usr/bin/python3 /home/admin/displayyy/render_daily.py --config /home/admin/displayyy/config.json --json /home/admin/displayyy/content.json --history /home/admin/displayyy/history.json --write-epaper
+ExecStart=/usr/bin/python3 /home/admin/displayyy/app/render_daily.py --config /home/admin/displayyy/config.json --json /home/admin/displayyy/content.json --history /home/admin/displayyy/history.json --write-epaper
 StandardOutput=journal
 StandardError=journal
 

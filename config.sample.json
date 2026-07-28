@@ -18,11 +18,21 @@
       "tracks": true,
       "movies": true,
       "shows": true
-    }
+    },
+    "rotate": 0
   },
   "battery": {
     "show_only_when_low": true,
-    "low_threshold_percent": 20
+    "low_threshold_percent": 20,
+    "uart": {
+      "device": "/dev/serial0",
+      "baud": 115200,
+      "timeout_seconds": 4,
+      "voltage_min": 3.3,
+      "voltage_max": 4.2,
+      "voltage_absent_max": 3.0,
+      "usb_voltage_threshold": 4.5
+    }
   },
   "layout": {
     "margin_x": 80,
@@ -38,6 +48,9 @@
   "refresh": {
     "every": "day",
     "at": "00:05"
+  },
+  "power": {
+    "shutdown_after_refresh": false
   },
   "epaper": {
     "backend": "it8951",

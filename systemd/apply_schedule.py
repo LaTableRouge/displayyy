@@ -30,17 +30,19 @@ def parse_args() -> argparse.Namespace:
     return parser.parse_args()
 
 
-def load_refresh_every(config_path: Path) -> str:
-    every = "day"
+def load_refresh_settings(config_path: Path) -> tuple[str, str]:
+    every, at = "day", "00:05"
     if config_path.is_file():
         with config_path.open("r", encoding="utf-8-sig") as f:
             cfg = json.load(f)
-        every = str(cfg.get("refresh", {}).get("every", "day")).strip().lower()
+        refresh = cfg.get("refresh", {})
+        every = str(refresh.get("every", every)).strip().lower()
+        at = str(refresh.get("at", at)).strip() or at
     if every not in REFRESH_EVERY:
         raise ValueError(
             f"config.refresh.every must be one of {REFRESH_EVERY}, got {every!r}"
         )
-    return every
+    return every, at
 
 
 def timer_calendar(every: str, at: str = "00:05") -> str:
@@ -81,12 +83,7 @@ def main() -> int:
     if not config_path.is_absolute():
         config_path = Path.cwd() / config_path
 
-    every = load_refresh_every(config_path)
-    at = "00:05"
-    if config_path.is_file():
-        with config_path.open("r", encoding="utf-8-sig") as f:
-            cfg = json.load(f)
-        at = str(cfg.get("refresh", {}).get("at", "00:05")).strip() or "00:05"
+    every, at = load_refresh_settings(config_path)
 
     timer_text = build_timer(every, at)
     timer_path = Path(args.timer_path)
