@@ -38,9 +38,9 @@ Between refreshes the e-paper needs almost no power. The Pi should be off most o
 
 | Step | What | Where |
 |------|------|--------|
-| **A** | PWR button: boot / long-press shutdown | HAT firmware + `waveshare-shutdown.service` |
+| **A** | PWR button + “Pi running” pin (BCM 21) | HAT firmware + `waveshare-shutdown.service` |
 | **B** | Auto `shutdown` after each refresh | `config.json` → `power.shutdown_after_refresh` |
-| **C** | Scheduled wake at `refresh.at` | HAT `Period_Time` firmware + RTC |
+| **C** | Scheduled wake + cut 5 V after halt | HAT `Period_Time` + `hat/patch_auto_powercut.py` |
 
 ---
 
@@ -230,6 +230,8 @@ sudo systemctl enable --now waveshare-shutdown.service
 
 Long PWR (~3–7 s) → Pi soft shutdown → HAT cuts power.
 
+This script also holds **BCM 21 HIGH** (“Pi running”). Without it, firmware auto-cut after `shutdown` cannot tell the Pi is online vs offline.
+
 ---
 
 ## Power Management HAT — firmware (Step C)
@@ -316,6 +318,23 @@ sudo shutdown -h now
 Wait for HAT wake → ~2 min → screen updates → shutdown.
 
 When OK, flash production times (`hat/hat_period_time_config.py` without `--test-in-minutes`).
+
+### Cut 5 V when the Pi shuts down (do this once)
+
+Stock firmware only cuts power at `Power_Off_Time` (e.g. 00:20). If you shut down at 17:30, the display HAT stays powered until midnight — and the overnight wake can get stuck.
+
+Requires Step A (`waveshare-shutdown.service`) so the Running pin (BCM 21) is HIGH while Linux is up.
+
+```bash
+systemctl is-active waveshare-shutdown.service   # expect: active
+cd ~/displayyy
+python3 hat/patch_auto_powercut.py
+python3 hat/hat_period_time_config.py --config config.json   # refresh Set_Time = now
+cd ~/Power-Management-HAT-B/build && make -j1
+# flash (Pi PWR IN), then unplug Pi PWR IN
+```
+
+After that, ~6 seconds after Linux halts, Power + screen HAT LEDs should go off (STA may keep blinking).
 
 ---
 
