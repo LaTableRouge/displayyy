@@ -1,0 +1,178 @@
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  font-family: Georgia, "Times New Roman", serif;
+  background: #f5f0e6;
+  color: #1a1a1a;
+  display: flex;
+  flex-direction: column;
+}
+
+header {
+  text-align: center;
+  padding: 2rem 1rem 1rem;
+}
+
+header h1 {
+  margin: 0;
+  font-size: 1.6rem;
+  letter-spacing: 0.12em;
+}
+
+.tagline {
+  margin: 0.4rem 0 0;
+  font-family: system-ui, sans-serif;
+  font-size: 0.75rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #555;
+}
+
+main {
+  flex: 1;
+  padding: 0 1.25rem 2rem;
+  max-width: 32rem;
+  margin: 0 auto;
+  width: 100%;
+}
+
+h2 {
+  font-size: 1.5rem;
+  margin-top: 0;
+}
+
+.muted {
+  color: #555;
+  font-family: system-ui, sans-serif;
+  font-size: 0.9rem;
+}
+
+.intro-list {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 1.5rem;
+  font-family: system-ui, sans-serif;
+}
+
+.intro-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.75rem 0;
+  border-bottom: 1px solid #ddd;
+  font-size: 0.95rem;
+}
+
+.btn-small {
+  flex-shrink: 0;
+  padding: 0.4rem 0.75rem;
+  font-size: 0.8rem;
+  font-family: system-ui, sans-serif;
+  border-radius: 999px;
+  border: 1px solid #888;
+  background: #fff;
+  cursor: pointer;
+}
+
+.btn-small:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+
+.form label {
+  display: block;
+  font-family: system-ui, sans-serif;
+  font-size: 0.85rem;
+  margin: 1rem 0 0.35rem;
+}
+
+.form input[type="text"],
+.form input[type="password"],
+.form input[type="time"],
+.form select {
+  width: 100%;
+  padding: 0.75rem;
+  font-size: 1rem;
+  border: 1px solid #ccc;
+  border-radius: 4px;
+  background: #fff;
+}
+
+.checkbox {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 1rem;
+  font-family: system-ui, sans-serif;
+}
+
+footer {
+  padding: 1rem 1.25rem 2rem;
+  max-width: 32rem;
+  margin: 0 auto;
+  width: 100%;
+}
+
+.nav-row {
+  display: flex;
+  justify-content: center;
+  gap: 1.5rem;
+  margin-bottom: 1.25rem;
+}
+
+.btn {
+  border: 2px solid #888;
+  background: #fff;
+  color: #333;
+  font-size: 1.25rem;
+  cursor: pointer;
+}
+
+.btn-round {
+  width: 3.5rem;
+  height: 3.5rem;
+  border-radius: 50%;
+}
+
+.btn-primary {
+  background: #4a90d9;
+  border-color: #4a90d9;
+  color: #fff;
+}
+
+.btn-wide {
+  width: 100%;
+  padding: 1rem;
+  border-radius: 999px;
+  font-size: 1rem;
+  font-family: system-ui, sans-serif;
+}
+
+.dots {
+  display: flex;
+  justify-content: center;
+  gap: 0.4rem;
+}
+
+.dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #ccc;
+}
+
+.dot.active {
+  background: #4a90d9;
+}
+
+.recap, .log {
+  font-family: system-ui, sans-serif;
+  font-size: 0.95rem;
+  line-height: 1.5;
+}

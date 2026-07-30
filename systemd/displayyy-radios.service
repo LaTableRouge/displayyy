@@ -1,0 +1,14 @@
+[Unit]
+Description=Displayyy apply Wi-Fi / Bluetooth from config
+After=NetworkManager.service
+Wants=NetworkManager.service
+
+[Service]
+Type=oneshot
+User=root
+WorkingDirectory=/home/admin/displayyy/setup
+ExecStart=/usr/bin/python3 /home/admin/displayyy/setup/apply_radios.py --config /home/admin/displayyy/config.json
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target

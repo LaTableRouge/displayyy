@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block content %}
+<h2>Phrases d’intro</h2>
+<p>Une de ces phrases est choisie au hasard chaque jour en haut de l’écran.</p>
+{% if error %}
+<p class="muted warn">{{ error }}</p>
+{% endif %}
+
+<form method="post" class="form" id="step-form">
+  <ul class="intro-list">
+    {% for opt in wizard.intro_options %}
+    <li class="intro-row">
+      <span>{{ opt }}</span>
+      <button type="submit" name="action" value="remove_intro:{{ loop.index0 }}"
+              class="btn btn-small"
+              {% if wizard.intro_options|length <= 1 %}disabled{% endif %}>
+        Retirer
+      </button>
+    </li>
+    {% endfor %}
+  </ul>
+
+  <label for="new_intro">Ajouter une phrase</label>
+  <input type="text" id="new_intro" name="new_intro" maxlength="120"
+         placeholder="Ex. La sélection du jour :">
+  <button type="submit" name="action" value="add_intro" class="btn btn-wide"
+          style="margin-top:0.75rem;border-radius:999px;padding:0.75rem;font-size:0.95rem;font-family:system-ui,sans-serif;">
+    Ajouter
+  </button>
+  <p class="muted">Il faut garder au moins une phrase.</p>
+</form>
+{% endblock %}
+{% block nav %}
+<div class="nav-row">
+  <button type="submit" form="step-form" name="action" value="back" class="btn btn-round" aria-label="Retour">←</button>
+  <button type="submit" form="step-form" name="action" value="next" class="btn btn-primary btn-round" aria-label="Suivant">→</button>
+</div>
+{% endblock %}

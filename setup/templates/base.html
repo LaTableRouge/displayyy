@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Displayyy — {{ title }}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <header>
+    <h1>DISPLAYYY</h1>
+    <p class="tagline">Ta sélection du jour</p>
+  </header>
+  <main>
+    {% block content %}{% endblock %}
+  </main>
+  <footer>
+    {% block nav %}{% endblock %}
+    <div class="dots">
+      {% for i in range(step_total) %}
+      <span class="dot{% if i == step_index %} active{% endif %}"></span>
+      {% endfor %}
+    </div>
+  </footer>
+</body>
+</html>

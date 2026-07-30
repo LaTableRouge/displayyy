@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% block content %}
+<h2>Heure et fuseau</h2>
+<p>Heure actuelle de l’appareil : <strong>{{ now }}</strong></p>
+<p class="muted">{{ date }}</p>
+<form method="post" class="form" id="step-form">
+  <label for="timezone">Fuseau horaire</label>
+  <select id="timezone" name="timezone">
+    {% for tz in timezones %}
+    <option value="{{ tz }}"{% if tz == wizard.timezone %} selected{% endif %}>{{ tz }}</option>
+    {% endfor %}
+  </select>
+
+  <label for="manual_date">Date</label>
+  <input type="date" id="manual_date" name="manual_date" value="{{ wizard.get('manual_date', today) }}" required>
+
+  <label for="manual_time">Heure</label>
+  <input type="time" id="manual_time" name="manual_time" value="{{ wizard.get('manual_time', now_hm) }}" step="1" required>
+
+  <button type="button" class="btn btn-wide" id="use-phone-time" style="margin-top:1rem;border-radius:999px;padding:0.75rem;font-size:0.95rem;font-family:system-ui,sans-serif;">
+    Utiliser l’heure de ce téléphone
+  </button>
+
+  <label class="checkbox">
+    <input type="checkbox" name="keep_auto_sync"{% if wizard.get('keep_auto_sync', True) %} checked{% endif %}>
+    Resynchroniser automatiquement avec Internet plus tard
+  </label>
+  <p class="muted">Corrigez date et heure si besoin (utile sans Internet). Avec la case cochée, l’heure pourra se corriger toute seule une fois en ligne.</p>
+</form>
+<script>
+(function () {
+  var btn = document.getElementById("use-phone-time");
+  if (!btn) return;
+  btn.addEventListener("click", function () {
+    var d = new Date();
+    var yyyy = d.getFullYear();
+    var mm = String(d.getMonth() + 1).padStart(2, "0");
+    var dd = String(d.getDate()).padStart(2, "0");
+    var hh = String(d.getHours()).padStart(2, "0");
+    var mi = String(d.getMinutes()).padStart(2, "0");
+    var ss = String(d.getSeconds()).padStart(2, "0");
+    document.getElementById("manual_date").value = yyyy + "-" + mm + "-" + dd;
+    document.getElementById("manual_time").value = hh + ":" + mi + ":" + ss;
+  });
+})();
+</script>
+{% endblock %}
+{% block nav %}
+<div class="nav-row">
+  <button type="submit" form="step-form" name="action" value="back" class="btn btn-round" aria-label="Retour">←</button>
+  <button type="submit" form="step-form" name="action" value="next" class="btn btn-primary btn-round" aria-label="Suivant">→</button>
+</div>
+{% endblock %}

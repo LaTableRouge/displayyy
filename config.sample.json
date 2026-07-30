@@ -52,6 +52,11 @@
   "power": {
     "shutdown_after_refresh": false
   },
+  "setup": {
+    "timezone": "Europe/Paris",
+    "wifi_enabled": true,
+    "bluetooth_enabled": true
+  },
   "epaper": {
     "backend": "it8951",
     "vcom": -1.25,

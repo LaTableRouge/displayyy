@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block content %}
+<h2>Contenu affiché</h2>
+<p>Cochez ce que vous voulez voir chaque jour sur l’écran.</p>
+{% if error %}
+<p class="muted warn">{{ error }}</p>
+{% endif %}
+<form method="post" class="form" id="step-form">
+  <label class="checkbox"><input type="checkbox" name="show_albums"{% if wizard.show_albums %} checked{% endif %}> Albums</label>
+  <label class="checkbox"><input type="checkbox" name="show_tracks"{% if wizard.show_tracks %} checked{% endif %}> Musiques</label>
+  <label class="checkbox"><input type="checkbox" name="show_movies"{% if wizard.show_movies %} checked{% endif %}> Films</label>
+  <label class="checkbox"><input type="checkbox" name="show_shows"{% if wizard.show_shows %} checked{% endif %}> Séries</label>
+  <p class="muted">Au moins une case doit rester cochée.</p>
+</form>
+{% endblock %}
+{% block nav %}
+<div class="nav-row">
+  <button type="submit" form="step-form" name="action" value="back" class="btn btn-round" aria-label="Retour">←</button>
+  <button type="submit" form="step-form" name="action" value="next" class="btn btn-primary btn-round" aria-label="Suivant">→</button>
+</div>
+{% endblock %}

@@ -1,0 +1,15 @@
+[Unit]
+Description=Displayyy setup wizard (captive portal)
+After=network.target NetworkManager.service
+
+[Service]
+Type=simple
+User=root
+WorkingDirectory=/home/admin/displayyy/setup
+Environment=PYTHONUNBUFFERED=1
+ExecStart=/usr/bin/python3 /home/admin/displayyy/setup/setup_mode.py
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

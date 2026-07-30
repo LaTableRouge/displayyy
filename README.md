@@ -15,6 +15,7 @@ displayyy/
   image_sequence/        ← local background frames
   lists/                 ← local content generators
   app/                   ← e-paper refresh  → app/README.md
+  setup/                 ← captive portal wizard → setup/README.md
   hat/                   ← HAT firmware helpers → hat/README.md
   systemd/               ← timer + service → systemd/README.md
 ```
@@ -41,6 +42,7 @@ Between refreshes the e-paper needs almost no power. The Pi should be off most o
 | **A** | PWR button + “Pi running” pin (BCM 21) | HAT firmware + `waveshare-shutdown.service` |
 | **B** | Auto `shutdown` after each refresh | `config.json` → `power.shutdown_after_refresh` |
 | **C** | Scheduled wake + cut 5 V after halt | HAT `Period_Time` + `hat/patch_auto_powercut.py` |
+| **D** | Setup wizard (captive portal) | `setup/` + short PWR press (`hat/patch_setup_button.py`) |
 
 ---
 
@@ -151,7 +153,7 @@ Set a **static IPv4** early (`nmcli` or router DHCP reservation) so SSH works af
 
 ```bash
 sudo apt update
-sudo apt install -y python3-pip python3-pil python3-numpy python3-serial git fonts-dejavu-core openocd
+sudo apt install -y python3-pip python3-pil python3-numpy python3-serial git fonts-dejavu-core fonts-noto-cjk openocd
 cd ~
 git clone https://github.com/GregDMeyer/IT8951.git IT8951-python
 cd IT8951-python
@@ -335,6 +337,22 @@ cd ~/Power-Management-HAT-B/build && make -j1
 ```
 
 After that, ~6 seconds after Linux halts, Power + screen HAT LEDs should go off (STA may keep blinking).
+
+### Setup wizard (captive portal)
+
+Short **PWR press** (after `hat/patch_setup_button.py` + flash) → hotspot `Displayyy-XXXX` / password `displayyy1` → phone wizard.
+
+```bash
+sudo apt install -y python3-flask
+pip3 install --break-system-packages -r setup/requirements.txt
+python3 hat/patch_setup_button.py   # then rebuild + flash HAT
+sudo cp systemd/displayyy-setup*.service /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now displayyy-setup-button.service
+```
+
+Manual test: `sudo python3 setup/setup_mode.py --manual`  
+Full guide: [`setup/README.md`](setup/README.md).
 
 ---
 

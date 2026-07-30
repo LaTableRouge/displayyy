@@ -7,6 +7,7 @@ RP2040 firmware helpers for Waveshare Power Management HAT (B). Not run by syste
 | `hat_firmware_main.c` | Reference `main()`: `Period_Time` + PWR button |
 | `hat_period_time_config.py` | **Patches** wake times in `Period_Time.c` from `config.json` |
 | `patch_auto_powercut.py` | **Cuts 5 V ~6 s after Pi shuts down** (not only at `Power_Off_Time`) |
+| `patch_setup_button.py` | Short PWR press → UART `DISPLAYYY_SETUP` → captive portal |
 
 ## Patch wake times
 

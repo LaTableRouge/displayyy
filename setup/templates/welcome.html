@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block content %}
+<h2>Connexion réussie !</h2>
+<p>Vous pouvez personnaliser Displayyy depuis ce téléphone.</p>
+<p class="muted">Wi‑Fi (facultatif), heure, moment de mise à jour, et ce qui s’affiche à l’écran.</p>
+{% endblock %}
+{% block nav %}
+<form method="post" class="nav-row">
+  <button type="submit" name="action" value="next" class="btn btn-primary btn-round" aria-label="Suivant">→</button>
+</form>
+{% endblock %}

@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block content %}
+<h2>Mise à jour de l’écran</h2>
+<p>Choisissez quand Displayyy change la sélection affichée.</p>
+<form method="post" class="form" id="step-form">
+  <label for="refresh_every">Fréquence</label>
+  <select id="refresh_every" name="refresh_every">
+    <option value="day"{% if wizard.refresh_every == 'day' %} selected{% endif %}>Une fois par jour</option>
+    <option value="hour"{% if wizard.refresh_every == 'hour' %} selected{% endif %}>Toutes les heures</option>
+    <option value="minute"{% if wizard.refresh_every == 'minute' %} selected{% endif %}>Chaque minute (test uniquement)</option>
+  </select>
+  <label for="refresh_at">Heure du réveil (si une fois par jour)</label>
+  <input type="time" id="refresh_at" name="refresh_at" value="{{ wizard.refresh_at }}">
+  <p class="muted">L’appareil se réveille à cette heure pour rafraîchir l’écran, puis se rendort.</p>
+</form>
+{% endblock %}
+{% block nav %}
+<div class="nav-row">
+  <button type="submit" form="step-form" name="action" value="back" class="btn btn-round" aria-label="Retour">←</button>
+  <button type="submit" form="step-form" name="action" value="next" class="btn btn-primary btn-round" aria-label="Suivant">→</button>
+</div>
+{% endblock %}

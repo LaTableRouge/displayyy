@@ -246,20 +246,59 @@ def stable_seed_for_period(key: str) -> int:
     return int(hashlib.sha1(key.encode("utf-8")).hexdigest()[:8], 16)
 
 
-def load_font(size: int) -> ImageFont.ImageFont:
-    """System font only (no custom fonts/ folder)."""
-    candidates = (
+def load_font(size: int, *, prefer_cjk: bool = False) -> ImageFont.ImageFont:
+    """Load a system font. Prefer CJK-capable faces when prefer_cjk is True.
+
+    DejaVu has no Japanese glyphs (□ tofu). Install on the Pi:
+      sudo apt install -y fonts-noto-cjk
+    """
+    latin = (
         "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
         "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf",
         "/usr/share/fonts/truetype/freefont/FreeSans.ttf",
     )
-    for path in candidates:
-        if Path(path).exists():
-            try:
+    # Noto CJK covers Latin + Japanese (and more). .ttc needs an index.
+    cjk = (
+        ("/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc", 0),
+        ("/usr/share/fonts/opentype/noto/NotoSansCJKjp-Regular.otf", None),
+        ("/usr/share/fonts/opentype/noto/NotoSansCJKjp-Regular.ttc", 0),
+        ("/usr/share/fonts/truetype/noto/NotoSansCJK-Regular.ttc", 0),
+        ("/usr/share/fonts/truetype/fonts-japanese-gothic.ttf", None),
+        ("/usr/share/fonts/truetype/fonts-japanese-mincho.ttf", None),
+    )
+
+    ordered: list[tuple[str, int | None]] = []
+    if prefer_cjk:
+        ordered.extend(cjk)
+        ordered.extend((p, None) for p in latin)
+    else:
+        ordered.extend((p, None) for p in latin)
+        ordered.extend(cjk)
+
+    for path, index in ordered:
+        if not Path(path).exists():
+            continue
+        try:
+            if index is None:
                 return ImageFont.truetype(path, size)
-            except Exception:
-                continue
+            return ImageFont.truetype(path, size, index=index)
+        except Exception:
+            continue
     return ImageFont.load_default()
+
+
+_CJK_RE = re.compile(
+    r"[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\uff66-\uff9d]"
+)
+
+
+def text_needs_cjk(text: str) -> bool:
+    return bool(_CJK_RE.search(text or ""))
+
+
+def load_font_for_text(text: str, size: int) -> ImageFont.ImageFont:
+    """Pick a font that can render the string (CJK → Noto CJK if installed)."""
+    return load_font(size, prefer_cjk=text_needs_cjk(text))
 
 
 def stable_seed_for_day(today: dt.date) -> int:
@@ -445,12 +484,12 @@ def fit_item_lines(
     max_lines: int,
 ) -> Tuple[ImageFont.ImageFont, List[str]]:
     for size in range(size_max, size_min - 1, -1):
-        font = load_font(size)
+        font = load_font_for_text(text, size)
         wrapped = wrap_text_to_width(draw, text, font, max_width)
         if len(wrapped) <= max_lines:
             return font, wrapped
 
-    min_font = load_font(size_min)
+    min_font = load_font_for_text(text, size_min)
     wrapped = wrap_text_to_width(draw, text, min_font, max_width)
     visible = wrapped[:max_lines]
     if wrapped and len(wrapped) > max_lines:
@@ -467,7 +506,7 @@ def choose_intro(cfg: Dict, today: dt.date) -> str:
     options = cfg.get("intro_options") or []
     if isinstance(options, list) and options:
         return str(options[stable_seed_for_day(today) % len(options)])
-    return str(cfg.get("intro", "Let's discover or rediscover:"))
+    return str(cfg.get("intro", "Pour aujourd'hui :"))
 
 
 def draw_battery_low_icon(draw: ImageDraw.ImageDraw, x: int, y: int, scale: int = 1) -> None:
@@ -594,8 +633,8 @@ def build_image(
     # Plate is narrower so margins stay readable on busy frames.
     max_text_width = width - (2 * margin_x) - (2 * text_pad)
 
-    font_title = load_font(title_size)
     intro = choose_intro(cfg, today)
+    font_title = load_font_for_text(intro, title_size)
 
     blocks: List[Tuple[ImageFont.ImageFont, List[str], int]] = []
     blocks.append((font_title, [intro], intro_gap))
@@ -765,7 +804,10 @@ def main() -> int:
     background = None
     sequence_dir = Path(str(cfg.get("background", {}).get("sequence_dir", "image_sequence")))
     if not sequence_dir.is_absolute():
-        sequence_dir = Path.cwd() / sequence_dir
+        # Prefer repo root (config.json's directory), not process cwd — setup mode
+        # runs with WorkingDirectory=.../setup and would miss image_sequence/.
+        base = config_path.parent if config_path.is_file() else Path.cwd()
+        sequence_dir = (base / sequence_dir).resolve()
     frames = list_sequence_frames(sequence_dir)
     picked_frame = pick_frame_from_history(frames, day_key, history)
     if picked_frame is not None:
