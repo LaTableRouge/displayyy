@@ -18,9 +18,23 @@ displayyy/
   setup/                 ← captive portal wizard → setup/README.md
   hat/                   ← HAT firmware helpers → hat/README.md
   systemd/               ← timer + service → systemd/README.md
+  docker/                ← pre-commit hook image (laptop)
+  scripts/git-hooks/     ← Docker-backed git hooks
 ```
 
 Three folders only — each has a short README. Runtime data stays at the **repo root** so paths on the Pi stay simple.
+
+### Dev tooling (laptop)
+
+Git hooks run **inside Docker** (pre-commit + Ruff + Prettier + djLint) so tooling stays off the host.
+
+```bash
+./scripts/git-hooks/install.sh
+# On main, skip the branch guard when linting everything:
+SKIP=no-commit-to-branch docker compose run --rm hooks run --all-files
+```
+
+Lints: Python (Ruff), CSS/JSON (Prettier), HTML/Jinja (`setup/templates`, djLint). Commit messages use **commitlint** (same Conventional Commits style as Husky). Branch names: `feature/…`, `fix/…`, `chore/…`, etc. Direct commits on `main`/`master` are blocked.
 
 ---
 
@@ -238,7 +252,7 @@ This script also holds **BCM 21 HIGH** (“Pi running”). Without it, firmware 
 
 ## Power Management HAT — firmware (Step C)
 
-Wiki: [Power Management HAT (B)](https://www.waveshare.com/wiki/Power_Management_HAT_(B))  
+Wiki: [Power Management HAT (B)](https://www.waveshare.com/wiki/Power_Management_HAT_(B))
 Source: [waveshareteam/Power-Management-HAT-B](https://github.com/waveshareteam/Power-Management-HAT-B)
 
 Details also in [`hat/README.md`](hat/README.md).
@@ -351,7 +365,7 @@ sudo systemctl daemon-reload
 sudo systemctl enable --now displayyy-setup-button.service
 ```
 
-Manual test: `sudo python3 setup/setup_mode.py --manual`  
+Manual test: `sudo python3 setup/setup_mode.py --manual`
 Full guide: [`setup/README.md`](setup/README.md).
 
 ---

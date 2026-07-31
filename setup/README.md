@@ -4,14 +4,14 @@ Author Clock–style provisioning: **short PWR press** (after HAT patch) → Wi�
 
 ## Wizard steps
 
-1. Welcome  
-2. **Wi‑Fi** (optional — leave empty to keep current)  
-3. **Timezone + date/time** (manual, or “use this phone’s time”)  
-4. **Refresh schedule** (`refresh.every`, `refresh.at`)  
-5. **Contenu + orientation** (clés de `content.json` + rotate 0/180)  
-6. **Phrases d'intro** (ajouter / retirer, min. 1)  
-7. **Wi‑Fi / Bluetooth** on/off  
-8. Save → refresh screen → soft shutdown  
+1. Welcome
+2. **Wi‑Fi** (optional — leave empty to keep current)
+3. **Timezone + date/time** (manual, or “use this phone’s time”)
+4. **Refresh schedule** (`refresh.every`, `refresh.at`)
+5. **Contenu + orientation** (clés de `content.json` + rotate 0/180)
+6. **Phrases d'intro** (ajouter / retirer, min. 1)
+7. **Wi‑Fi / Bluetooth** on/off
+8. Save → refresh screen → soft shutdown
 
 Boot persistence: enable `displayyy-radios.service` (applies `setup.wifi_enabled` / `setup.bluetooth_enabled`).
 
@@ -34,9 +34,9 @@ sudo systemctl enable displayyy-radios.service
 
 ## Usage
 
-- **Short press** HAT PWR (Pi must be on) → hotspot `Displayyy-XXXX`, password `displayyy1`  
-- Phone joins Wi‑Fi → browser opens captive portal (or go to `http://10.42.0.1/`)  
-- E‑paper shows SSID + URL  
+- **Short press** HAT PWR (Pi must be on) → hotspot `Displayyy-XXXX`, password `displayyy1`
+- Phone joins Wi‑Fi → browser opens captive portal (or go to `http://10.42.0.1/`)
+- E‑paper shows SSID + URL
 
 **Manual test (no button):**
 
@@ -63,10 +63,10 @@ If that fails, paste the traceback. Logs during real setup:
 ```bash
 journalctl -u displayyy-setup.service -n 80 --no-pager
 ```
-  
-- Stops `displayyy.timer` while active.  
+
+- Stops `displayyy.timer` while active.
 - After **Enregistrer et éteindre**: confirmation page → apply settings → refresh screen → soft shutdown (HAT cuts 5 V). No reboot (that tripped auto-cut mid-boot).
-- Long PWR (~3–7 s soft / ~8 s hard cut) still needs working HAT firmware + `waveshare-shutdown.service`.  
+- Long PWR (~3–7 s soft / ~8 s hard cut) still needs working HAT firmware + `waveshare-shutdown.service`.
 - Re-flash HAT if you rebuild firmware without `patch_setup_button.py` **and** `hat_firmware_main.c` (must call `Power_Ctrl_By_Button()`).
 
 ## If PWR no longer shuts down

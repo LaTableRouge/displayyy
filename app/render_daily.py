@@ -9,18 +9,20 @@ import re
 import subprocess
 import sys
 from pathlib import Path
-from typing import Dict, List, Optional, Tuple
+from typing import Optional
 
 from PIL import Image, ImageDraw, ImageFont
 
 # Same folder as this script (works when run as python3 app/render_daily.py)
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from hat_uart import BatteryStatus, read_battery_status  # noqa: E402
+import contextlib
+
 from categories import (  # noqa: E402
     category_label,
     enabled_category_keys,
     list_category_keys,
 )
+from hat_uart import BatteryStatus, read_battery_status  # noqa: E402
 
 
 def parse_args() -> argparse.Namespace:
@@ -87,25 +89,25 @@ def parse_args() -> argparse.Namespace:
     return parser.parse_args()
 
 
-def load_json(path: Path) -> Dict:
+def load_json(path: Path) -> dict:
     # utf-8-sig strips a BOM if Windows editors added one
     with path.open("r", encoding="utf-8-sig") as f:
         return json.load(f)
 
 
-def load_history(path: Path) -> Dict:
+def load_history(path: Path) -> dict:
     if not path.exists():
         return {"daily": {}}
     return load_json(path)
 
 
-def save_history(path: Path, data: Dict) -> None:
+def save_history(path: Path, data: dict) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("w", encoding="utf-8") as f:
         json.dump(data, f, indent=2, ensure_ascii=False)
 
 
-def default_config() -> Dict:
+def default_config() -> dict:
     return {
         "intro": "Let's discover or rediscover:",
         "intro_options": [
@@ -170,7 +172,7 @@ def default_config() -> Dict:
     }
 
 
-def deep_merge(base: Dict, override: Dict) -> Dict:
+def deep_merge(base: dict, override: dict) -> dict:
     result = dict(base)
     for key, value in override.items():
         if isinstance(value, dict) and isinstance(result.get(key), dict):
@@ -180,7 +182,7 @@ def deep_merge(base: Dict, override: Dict) -> Dict:
     return result
 
 
-def load_config(path: Path) -> Dict:
+def load_config(path: Path) -> dict:
     cfg = default_config()
     if not path.exists():
         return cfg
@@ -188,7 +190,7 @@ def load_config(path: Path) -> Dict:
     return deep_merge(cfg, user_cfg)
 
 
-def validate_config(cfg: Dict) -> None:
+def validate_config(cfg: dict) -> None:
     show = cfg.get("display", {}).get("show") or {}
     if isinstance(show, dict) and show and not any(bool(v) for v in show.values()):
         raise ValueError("At least one display.show.<category> must be true.")
@@ -210,7 +212,7 @@ def validate_config(cfg: Dict) -> None:
         raise ValueError("config.display.rotate must be 0 or 180.")
 
 
-def refresh_every(cfg: Dict) -> str:
+def refresh_every(cfg: dict) -> str:
     return str(cfg.get("refresh", {}).get("every", "day")).strip().lower()
 
 
@@ -278,9 +280,7 @@ def load_font(size: int, *, prefer_cjk: bool = False) -> ImageFont.ImageFont:
     return ImageFont.load_default()
 
 
-_CJK_RE = re.compile(
-    r"[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\uff66-\uff9d]"
-)
+_CJK_RE = re.compile(r"[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\uff66-\uff9d]")
 
 
 def text_needs_cjk(text: str) -> bool:
@@ -296,19 +296,19 @@ def stable_seed_for_day(today: dt.date) -> int:
     return int(today.strftime("%Y%m%d"))
 
 
-def item_key(item: Dict) -> str:
+def item_key(item: dict) -> str:
     payload = f"{item.get('title', '')}|{item.get('creator', '')}|{item.get('year', '')}"
     return hashlib.sha1(payload.encode("utf-8")).hexdigest()
 
 
 def pick_one(
-    pool: List[Dict],
+    pool: list[dict],
     category: str,
     rng: random.Random,
-    history: Dict,
+    history: dict,
     now: dt.datetime,
     max_history_days: int,
-) -> Dict:
+) -> dict:
     if not pool:
         raise ValueError(f"Category '{category}' is empty.")
 
@@ -329,7 +329,7 @@ def pick_one(
     return picked
 
 
-def get_battery_status(cfg: Optional[Dict] = None) -> BatteryStatus:
+def get_battery_status(cfg: Optional[dict] = None) -> BatteryStatus:
     """Battery state from HAT UART (Vin_Voltage). Optional sysfs BAT0 if present."""
     battery_cfg = (cfg or {}).get("battery", {})
     if battery_cfg.get("enabled") is False:
@@ -370,7 +370,7 @@ def format_battery_log(status: BatteryStatus) -> str:
     return status.state
 
 
-def should_shutdown_after_refresh(cfg: Dict, args: argparse.Namespace, wrote_epaper: bool) -> bool:
+def should_shutdown_after_refresh(cfg: dict, args: argparse.Namespace, wrote_epaper: bool) -> bool:
     if args.no_shutdown_after_refresh or not wrote_epaper:
         return False
     if args.shutdown_after_refresh:
@@ -407,7 +407,7 @@ def request_system_shutdown() -> None:
     )
 
 
-def format_line(prefix: str, item: Dict) -> str:
+def format_line(prefix: str, item: dict) -> str:
     title = item.get("title", "Untitled")
     parts = [f"{prefix} {title}"]
     creator = item.get("creator")
@@ -419,7 +419,7 @@ def format_line(prefix: str, item: Dict) -> str:
     return "".join(parts)
 
 
-def log_daily_console(cfg: Dict, today: dt.date, picks: Dict[str, Dict]) -> None:
+def log_daily_console(cfg: dict, today: dt.date, picks: dict[str, dict]) -> None:
     """Print the same intro and item lines as the e-paper layout (for systemd logs)."""
     print(choose_intro(cfg, today))
     for key in picks:
@@ -433,11 +433,11 @@ def line_height(draw: ImageDraw.ImageDraw, font: ImageFont.ImageFont) -> int:
 
 def wrap_text_to_width(
     draw: ImageDraw.ImageDraw, text: str, font: ImageFont.ImageFont, max_width: int
-) -> List[str]:
+) -> list[str]:
     words = text.split()
     if not words:
         return [""]
-    lines: List[str] = []
+    lines: list[str] = []
     current = words[0]
     for word in words[1:]:
         candidate = f"{current} {word}"
@@ -470,7 +470,7 @@ def fit_item_lines(
     size_max: int,
     size_min: int,
     max_lines: int,
-) -> Tuple[ImageFont.ImageFont, List[str]]:
+) -> tuple[ImageFont.ImageFont, list[str]]:
     for size in range(size_max, size_min - 1, -1):
         font = load_font_for_text(text, size)
         wrapped = wrap_text_to_width(draw, text, font, max_width)
@@ -490,7 +490,7 @@ def text_width(draw: ImageDraw.ImageDraw, text: str, font: ImageFont.ImageFont) 
     return max(0, right - left)
 
 
-def choose_intro(cfg: Dict, today: dt.date) -> str:
+def choose_intro(cfg: dict, today: dt.date) -> str:
     options = cfg.get("intro_options") or []
     if isinstance(options, list) and options:
         return str(options[stable_seed_for_day(today) % len(options)])
@@ -499,7 +499,7 @@ def choose_intro(cfg: Dict, today: dt.date) -> str:
 
 def draw_battery_low_icon(draw: ImageDraw.ImageDraw, x: int, y: int, scale: int = 1) -> None:
     body = _battery_body_rect(x, y, scale)
-    w, h = body[2] - body[0], body[3] - body[1]
+    w, _h = body[2] - body[0], body[3] - body[1]
     draw.rectangle(body, outline=0, width=max(1, scale))
     _draw_battery_tip(draw, body, scale)
     pad = 2 * scale
@@ -514,7 +514,9 @@ def _battery_body_rect(x: int, y: int, scale: int) -> tuple[int, int, int, int]:
     return (x, y, x + w, y + h)
 
 
-def _draw_battery_tip(draw: ImageDraw.ImageDraw, body: tuple[int, int, int, int], scale: int) -> None:
+def _draw_battery_tip(
+    draw: ImageDraw.ImageDraw, body: tuple[int, int, int, int], scale: int
+) -> None:
     x0, y0, x1, y1 = body
     h = y1 - y0
     tip_w = 4 * scale
@@ -532,7 +534,7 @@ def draw_battery_absent_icon(draw: ImageDraw.ImageDraw, x: int, y: int, scale: i
     draw.line((x1 - pad, y0 + pad, x0 + pad, y1 - pad), fill=0, width=max(2, scale))
 
 
-def list_sequence_frames(sequence_dir: Path) -> List[Path]:
+def list_sequence_frames(sequence_dir: Path) -> list[Path]:
     if not sequence_dir.is_dir():
         return []
     frames = [
@@ -541,7 +543,7 @@ def list_sequence_frames(sequence_dir: Path) -> List[Path]:
         if p.is_file() and p.suffix.lower() in (".png", ".jpg", ".jpeg", ".bmp", ".webp")
     ]
 
-    def frame_key(path: Path) -> Tuple[int, str]:
+    def frame_key(path: Path) -> tuple[int, str]:
         match = re.search(r"(\d+)$", path.stem)
         return (int(match.group(1)) if match else 0, path.name)
 
@@ -549,8 +551,8 @@ def list_sequence_frames(sequence_dir: Path) -> List[Path]:
 
 
 def pick_frame_from_history(
-    frames: List[Path], period: str, history: Dict
-) -> Optional[Tuple[Path, int]]:
+    frames: list[Path], period: str, history: dict
+) -> Optional[tuple[Path, int]]:
     """
     One frame per refresh period, tracked in history.json:
       "sequence": { "day": "<period-key>", "index": 0 }
@@ -592,9 +594,9 @@ def load_background_frame(path: Path, width: int, height: int) -> Image.Image:
 
 
 def build_image(
-    cfg: Dict,
+    cfg: dict,
     today: dt.date,
-    picks: Dict[str, Dict],
+    picks: dict[str, dict],
     battery_status,
     width: int,
     height: int,
@@ -623,7 +625,7 @@ def build_image(
     intro = choose_intro(cfg, today)
     font_title = load_font_for_text(intro, title_size)
 
-    blocks: List[Tuple[ImageFont.ImageFont, List[str], int]] = []
+    blocks: list[tuple[ImageFont.ImageFont, list[str], int]] = []
     blocks.append((font_title, [intro], intro_gap))
 
     for key, item in picks.items():
@@ -683,15 +685,14 @@ def build_image(
 
     if battery_status.state == "absent" and show_absent:
         draw_battery_absent_icon(draw, icon_x, icon_y, scale=icon_scale)
-    elif battery_status.state == "low" or (
-        battery_status.percent is not None
-        and (
-            (show_only_low and battery_status.percent <= low_threshold)
-            or (not show_only_low)
+    elif (
+        battery_status.state == "low"
+        or (
+            battery_status.percent is not None
+            and ((show_only_low and battery_status.percent <= low_threshold) or (not show_only_low))
         )
-    ):
-        if battery_status.state != "usb":
-            draw_battery_low_icon(draw, icon_x, icon_y, scale=icon_scale)
+    ) and battery_status.state != "usb":
+        draw_battery_low_icon(draw, icon_x, icon_y, scale=icon_scale)
     return img
 
 
@@ -717,10 +718,8 @@ def try_write_epaper_it8951(img: Image.Image, vcom: float) -> None:
         display.draw_full(constants.DisplayModes.GC16)
     finally:
         # Put controller to sleep after refresh (keeps image; lowers HAT power)
-        try:
+        with contextlib.suppress(Exception):
             display.epd.sleep()
-        except Exception:
-            pass
 
 
 def try_write_epaper_waveshare(img: Image.Image, module_name: str) -> None:
@@ -813,7 +812,9 @@ def main() -> int:
         print("Battery: absent (override)")
     elif args.battery_percent is not None:
         pct = max(0, min(100, int(args.battery_percent)))
-        state = "low" if pct <= int(cfg.get("battery", {}).get("low_threshold_percent", 20)) else "ok"
+        state = (
+            "low" if pct <= int(cfg.get("battery", {}).get("low_threshold_percent", 20)) else "ok"
+        )
         battery_status = BatteryStatus(state, percent=pct)
         print(f"Battery: {pct}% (override)")
     else:

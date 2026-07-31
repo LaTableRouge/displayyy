@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+# Installed into .git/hooks/commit-msg by scripts/git-hooks/install.sh
+set -euo pipefail
+ROOT="$(git rev-parse --show-toplevel)"
+# $1 is the path to COMMIT_EDITMSG (repo-relative or absolute)
+exec "$ROOT/scripts/git-hooks/docker-run.sh" run --hook-stage commit-msg --commit-msg-filename "$1"

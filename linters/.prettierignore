@@ -1,0 +1,5 @@
+**/node_modules/**
+**/.venv/**
+**/image_sequence/**
+**/lists/**
+package-lock.json

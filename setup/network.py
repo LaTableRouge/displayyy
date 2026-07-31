@@ -6,7 +6,6 @@ import datetime as dt
 import subprocess
 import time
 from pathlib import Path
-from typing import Optional
 
 HOTSPOT_CON_NAME = "Displayyy-Setup"
 DEFAULT_SSID_PREFIX = "Displayyy"
@@ -53,7 +52,7 @@ def wlan_interface() -> str:
     return "wlan0"
 
 
-def gateway_ip(iface: str) -> Optional[str]:
+def gateway_ip(iface: str) -> str | None:
     result = run(["nmcli", "-g", "IP4.ADDRESS", "dev", "show", iface], check=False)
     for line in result.stdout.splitlines():
         line = line.strip()
@@ -261,4 +260,3 @@ def apply_radios_from_config(cfg: dict) -> list[str]:
     ok, msg = set_bluetooth(bt_on)
     lines.append(msg if ok else f"Bluetooth : échec ({msg})")
     return lines
-

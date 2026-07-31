@@ -1,0 +1,14 @@
+services:
+  hooks:
+    build:
+      context: ./docker
+      dockerfile: Dockerfile
+    working_dir: /app
+    volumes:
+      - .:/app
+      - pre-commit-cache:/root/.cache/pre-commit
+    environment:
+      SKIP: ${SKIP:-}
+
+volumes:
+  pre-commit-cache:

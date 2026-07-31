@@ -75,7 +75,12 @@ def show_epaper(ssid: str, portal_url: str, password: str = "displayyy1") -> Non
     if result.stdout:
         print(result.stdout, end="" if result.stdout.endswith("\n") else "\n", flush=True)
     if result.stderr:
-        print(result.stderr, end="" if result.stderr.endswith("\n") else "\n", file=sys.stderr, flush=True)
+        print(
+            result.stderr,
+            end="" if result.stderr.endswith("\n") else "\n",
+            file=sys.stderr,
+            flush=True,
+        )
     if result.returncode != 0:
         print(
             f"WARNING: e-paper setup screen failed (exit {result.returncode}). "
@@ -108,7 +113,11 @@ def show_epaper(ssid: str, portal_url: str, password: str = "displayyy1") -> Non
             if result2.stderr:
                 print(result2.stderr, file=sys.stderr, flush=True)
             if result2.returncode != 0:
-                print("E-paper still failed — continue with hotspot only.", file=sys.stderr, flush=True)
+                print(
+                    "E-paper still failed — continue with hotspot only.",
+                    file=sys.stderr,
+                    flush=True,
+                )
 
 
 def cleanup() -> None:

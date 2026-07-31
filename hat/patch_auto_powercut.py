@@ -1,4 +1,4 @@
-﻿#!/usr/bin/env python3
+#!/usr/bin/env python3
 """Patch Waveshare Period_Time so HAT cuts 5V soon after the Pi shuts down.
 
 Without this, Period_Time only cuts at Power_Off_Time (e.g. 00:20). A daytime

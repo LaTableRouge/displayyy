@@ -1,0 +1,80 @@
+# Install once:  ./scripts/git-hooks/install.sh
+# (Docker image runs pre-commit / commit-msg / pre-push — nothing on the host except Docker)
+default_install_hook_types: [pre-commit, commit-msg, pre-push]
+default_stages: [pre-commit]
+
+repos:
+  - repo: local
+    hooks:
+      - id: warn-todos
+        name: Warn on TODO/FIXME
+        entry: scripts/git-hooks/warn-todos.sh
+        language: script
+        types: [text]
+
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
+    hooks:
+      - id: no-commit-to-branch
+        args: [--branch, main, --branch, master]
+      - id: trailing-whitespace
+        exclude: '(^\.cursor/|\.md$)'
+      - id: end-of-file-fixer
+        exclude: '^\.cursor/'
+      - id: check-merge-conflict
+      - id: check-added-large-files
+        args: [--maxkb=1024]
+      - id: detect-private-key
+      - id: check-json
+      - id: mixed-line-ending
+        args: [--fix=lf]
+
+  - repo: https://github.com/pre-commit/mirrors-prettier
+    rev: v3.1.0
+    hooks:
+      - id: prettier
+        name: prettier (css, json)
+        types_or: [css, json]
+        args:
+          - --config
+          - linters/prettier.config.js
+          - --ignore-path
+          - linters/.prettierignore
+
+  - repo: https://github.com/djlint/djLint
+    rev: v1.43.1
+    hooks:
+      - id: djlint-reformat
+        name: djlint format (html)
+        files: ^setup/templates/.*\.html$
+        args: [--configuration, linters/.djlintrc]
+      - id: djlint
+        name: djlint lint (html)
+        files: ^setup/templates/.*\.html$
+        args: [--configuration, linters/.djlintrc]
+
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.12.5
+    hooks:
+      - id: ruff
+        args: [--fix, --unsafe-fixes]
+      - id: ruff-format
+
+  - repo: https://github.com/alessandrojcm/commitlint-pre-commit-hook
+    rev: v9.26.0
+    hooks:
+      - id: commitlint
+        stages: [commit-msg]
+        additional_dependencies:
+          - '@commitlint/config-conventional@19.8.1'
+        args: [--config, linters/commitlint.config.js]
+
+  - repo: local
+    hooks:
+      - id: validate-branch-name
+        name: Validate branch name
+        entry: scripts/git-hooks/validate-branch-name.sh
+        language: script
+        pass_filenames: false
+        always_run: true
+        stages: [pre-push]

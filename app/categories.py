@@ -3,11 +3,12 @@
 from __future__ import annotations
 
 import json
+from collections.abc import Mapping
 from pathlib import Path
-from typing import Any, Dict, List, Mapping, Optional
+from typing import Any
 
 # Screen line prefix (e-paper). Override via config.display.labels.
-DEFAULT_LABELS: Dict[str, str] = {
+DEFAULT_LABELS: dict[str, str] = {
     "albums": "Album :",
     "tracks": "Musique :",
     "movies": "Film :",
@@ -15,7 +16,7 @@ DEFAULT_LABELS: Dict[str, str] = {
 }
 
 # Wizard checkbox titles. Fallback: humanize the JSON key.
-DEFAULT_WIZARD_TITLES: Dict[str, str] = {
+DEFAULT_WIZARD_TITLES: dict[str, str] = {
     "albums": "Albums",
     "tracks": "Musiques",
     "movies": "Films",
@@ -23,7 +24,7 @@ DEFAULT_WIZARD_TITLES: Dict[str, str] = {
 }
 
 
-def load_content(path: Path) -> Dict[str, Any]:
+def load_content(path: Path) -> dict[str, Any]:
     if not path.is_file():
         return {}
     with path.open("r", encoding="utf-8-sig") as f:
@@ -31,12 +32,12 @@ def load_content(path: Path) -> Dict[str, Any]:
     return data if isinstance(data, dict) else {}
 
 
-def list_category_keys(data: Mapping[str, Any]) -> List[str]:
+def list_category_keys(data: Mapping[str, Any]) -> list[str]:
     """Top-level keys whose value is a list (media pools)."""
     return [k for k, v in data.items() if isinstance(v, list)]
 
 
-def category_label(key: str, cfg: Optional[Mapping[str, Any]] = None) -> str:
+def category_label(key: str, cfg: Mapping[str, Any] | None = None) -> str:
     """Prefix shown on the e-paper (e.g. 'Album :')."""
     labels = {}
     if cfg:
@@ -48,7 +49,7 @@ def category_label(key: str, cfg: Optional[Mapping[str, Any]] = None) -> str:
     return _humanize_key(key) + " :"
 
 
-def wizard_title(key: str, cfg: Optional[Mapping[str, Any]] = None) -> str:
+def wizard_title(key: str, cfg: Mapping[str, Any] | None = None) -> str:
     """Short title for wizard checkboxes / recap."""
     titles = {}
     if cfg:
@@ -72,8 +73,8 @@ def _humanize_key(key: str) -> str:
 
 def category_rows(
     data: Mapping[str, Any],
-    cfg: Optional[Mapping[str, Any]] = None,
-) -> List[Dict[str, str]]:
+    cfg: Mapping[str, Any] | None = None,
+) -> list[dict[str, str]]:
     """[{key, label, title}, ...] in content.json order."""
     rows = []
     for key in list_category_keys(data):
@@ -90,7 +91,7 @@ def category_rows(
 def enabled_category_keys(
     data: Mapping[str, Any],
     cfg: Mapping[str, Any],
-) -> List[str]:
+) -> list[str]:
     """Categories present in content and enabled in display.show (default True)."""
     show = (cfg.get("display") or {}).get("show") or {}
     return [k for k in list_category_keys(data) if bool(show.get(k, True))]

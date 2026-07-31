@@ -6,34 +6,34 @@ import datetime as dt
 import json
 import subprocess
 from pathlib import Path
-from typing import Any, Dict
+from typing import Any
 
 from network import connect_wifi, set_system_datetime, set_timezone
 
 
-def load_config(path: Path) -> Dict[str, Any]:
+def load_config(path: Path) -> dict[str, Any]:
     if path.is_file():
         with path.open("r", encoding="utf-8-sig") as f:
             return json.load(f)
     return {}
 
 
-def save_config(path: Path, cfg: Dict[str, Any]) -> None:
+def save_config(path: Path, cfg: dict[str, Any]) -> None:
     path.write_text(json.dumps(cfg, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
 
 def merge_wizard_into_config(
-    cfg: Dict[str, Any],
+    cfg: dict[str, Any],
     *,
     timezone: str,
     refresh_every: str,
     refresh_at: str,
-    show: Dict[str, bool] | None = None,
+    show: dict[str, bool] | None = None,
     rotate: int = 0,
     wifi_enabled: bool = True,
     bluetooth_enabled: bool = True,
     intro_options: list | None = None,
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     cfg.setdefault("refresh", {})
     cfg["refresh"]["every"] = refresh_every
     cfg["refresh"]["at"] = refresh_at
@@ -58,7 +58,7 @@ def merge_wizard_into_config(
 
 def apply_all(
     repo_root: Path,
-    wizard: Dict[str, Any],
+    wizard: dict[str, Any],
     *,
     connect_wifi_now: bool = True,
 ) -> list[str]:
