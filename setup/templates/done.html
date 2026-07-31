@@ -1,40 +1,50 @@
 {% extends "base.html" %}
 {% block content %}
-<h2>Récapitulatif</h2>
-<p>Vérifiez avant d’enregistrer :</p>
-<ul class="recap">
-  <li><strong>Wi‑Fi</strong> :
-    {% if wizard.get('wifi_ssid') %}
-      nouveau réseau « {{ wizard.wifi_ssid }} »
-    {% else %}
-      inchangé
-    {% endif %}
-  </li>
-  <li><strong>Fuseau</strong> : {{ wizard.timezone }}</li>
-  <li><strong>Date / heure</strong> : {{ time_summary }}</li>
-  <li><strong>Connexions</strong> : {{ radio_summary }}</li>
-  <li><strong>Mise à jour</strong> :
-    {% if wizard.refresh_every == 'day' %}
-      chaque jour à {{ wizard.refresh_at }}
-    {% elif wizard.refresh_every == 'hour' %}
-      toutes les heures
-    {% else %}
-      chaque minute (test)
-    {% endif %}
-  </li>
-  <li><strong>À l’écran</strong> : {{ content_summary }}</li>
-  <li><strong>Orientation</strong> : {{ rotate_summary }}</li>
-  <li><strong>Phrases d’intro</strong> : {{ intros_summary }}</li>
-</ul>
-<form method="post" id="step-form" action="{{ url_for('step', name='done') }}">
-  <button type="submit" name="action" value="finish" class="btn btn-primary btn-wide">
-    Enregistrer et éteindre
-  </button>
-</form>
-<p class="muted">Après enregistrement, l’appareil rafraîchit l’écran puis s’éteint.</p>
+  <h2>Récapitulatif</h2>
+  <p>Vérifiez avant d’enregistrer :</p>
+  <ul class="recap">
+    <li>
+      <strong>Wi‑Fi</strong> :
+      {% if wizard.get('wifi_ssid') %}
+        nouveau réseau « {{ wizard.wifi_ssid }} »
+      {% else %}
+        inchangé
+      {% endif %}
+    </li>
+    <li><strong>Fuseau</strong> : {{ wizard.timezone }}</li>
+    <li><strong>Date / heure</strong> : {{ time_summary }}</li>
+    <li><strong>Connexions</strong> : {{ radio_summary }}</li>
+    <li>
+      <strong>Mise à jour</strong> :
+      {% if wizard.refresh_every == 'day' %}
+        chaque jour à {{ wizard.refresh_at }}
+      {% elif wizard.refresh_every == 'hour' %}
+        toutes les heures
+      {% else %}
+        chaque minute (test)
+      {% endif %}
+    </li>
+    <li><strong>À l’écran</strong> : {{ content_summary }}</li>
+    <li><strong>Orientation</strong> : {{ rotate_summary }}</li>
+    <li><strong>Phrases d’intro</strong> : {{ intros_summary }}</li>
+  </ul>
+  <form method="post"
+        id="step-form"
+        action="{{ url_for('step', name='done') }}">
+    <button type="submit"
+            name="action"
+            value="finish"
+            class="btn btn-primary btn-wide">Enregistrer et éteindre</button>
+  </form>
+  <p class="muted">Après enregistrement, l’appareil rafraîchit l’écran puis s’éteint.</p>
 {% endblock %}
 {% block nav %}
-<div class="nav-row">
-  <button type="submit" form="step-form" name="action" value="back" class="btn btn-round" aria-label="Retour">←</button>
-</div>
+  <div class="nav-row">
+    <button type="submit"
+            form="step-form"
+            name="action"
+            value="back"
+            class="btn btn-round"
+            aria-label="Retour">←</button>
+  </div>
 {% endblock %}

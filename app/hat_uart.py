@@ -4,10 +4,12 @@ Button_Ctr / Period_Time firmware prints every ~1.5 s, e.g.:
   Vin_Voltage(V) : 3.85
 """
 
+import contextlib
 import re
 import time
+from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import Optional, Sequence
+from typing import Optional
 
 VIN_RE = re.compile(r"Vin_Voltage\(V\)\s*:\s*([\d.]+)", re.IGNORECASE)
 
@@ -85,10 +87,8 @@ def read_vin_voltage_v(
                 if match:
                     return float(match.group(1))
         finally:
-            try:
+            with contextlib.suppress(Exception):
                 ser.close()
-            except Exception:
-                pass
 
     return None
 

@@ -43,5 +43,5 @@ openocd -f interface/raspberrypi-swd.cfg -f target/rp2040.cfg \
   -c "program ./Power_Management_HAT.elf verify reset exit"
 ```
 
-First-time: `cp hat/hat_firmware_main.c ~/Power-Management-HAT-B/Power_Management_HAT.c`  
+First-time: `cp hat/hat_firmware_main.c ~/Power-Management-HAT-B/Power_Management_HAT.c`
 See root README Step C.

@@ -1,23 +1,44 @@
 {% extends "base.html" %}
 {% block content %}
-<h2>Wi‑Fi</h2>
-<p>Pour changer le réseau de Displayyy, indiquez un Wi‑Fi <strong>2,4&nbsp;GHz</strong>.</p>
-<p class="muted">Sinon laissez vide et appuyez sur → : le réseau actuel est conservé.</p>
-<form method="post" class="form" id="step-form">
-  <label for="wifi_ssid">Nom du réseau</label>
-  <input type="text" id="wifi_ssid" name="wifi_ssid" value="{{ wizard.get('wifi_ssid', '') }}" list="saved-wifi" placeholder="Laisser vide pour ne pas changer" autocomplete="off">
-  <datalist id="saved-wifi">
-    {% for name in saved_wifi %}
-    <option value="{{ name }}">
-    {% endfor %}
-  </datalist>
-  <label for="wifi_password">Mot de passe</label>
-  <input type="password" id="wifi_password" name="wifi_password" value="" placeholder="Si le réseau est protégé" autocomplete="new-password">
-</form>
+  <h2>Wi‑Fi</h2>
+  <p>Pour changer le réseau de Displayyy, indiquez un Wi‑Fi <strong>2,4&nbsp;GHz</strong>.</p>
+  <p class="muted">Sinon laissez vide et appuyez sur → : le réseau actuel est conservé.</p>
+  <form method="post" class="form" id="step-form">
+    <label for="wifi_ssid">Nom du réseau</label>
+    <input type="text"
+           id="wifi_ssid"
+           name="wifi_ssid"
+           value="{{ wizard.get('wifi_ssid', '') }}"
+           list="saved-wifi"
+           placeholder="Laisser vide pour ne pas changer"
+           autocomplete="off" />
+    <datalist id="saved-wifi">
+      {% for name in saved_wifi %}
+        <option value="{{ name }}">
+      {% endfor %}
+    </datalist>
+    <label for="wifi_password">Mot de passe</label>
+    <input type="password"
+           id="wifi_password"
+           name="wifi_password"
+           value=""
+           placeholder="Si le réseau est protégé"
+           autocomplete="new-password" />
+  </form>
 {% endblock %}
 {% block nav %}
-<div class="nav-row">
-  <button type="submit" form="step-form" name="action" value="back" class="btn btn-round" aria-label="Retour">←</button>
-  <button type="submit" form="step-form" name="action" value="next" class="btn btn-primary btn-round" aria-label="Suivant">→</button>
-</div>
+  <div class="nav-row">
+    <button type="submit"
+            form="step-form"
+            name="action"
+            value="back"
+            class="btn btn-round"
+            aria-label="Retour">←</button>
+    <button type="submit"
+            form="step-form"
+            name="action"
+            value="next"
+            class="btn btn-primary btn-round"
+            aria-label="Suivant">→</button>
+  </div>
 {% endblock %}

@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+# Installed into .git/hooks/pre-push by scripts/git-hooks/install.sh
+set -euo pipefail
+ROOT="$(git rev-parse --show-toplevel)"
+exec "$ROOT/scripts/git-hooks/docker-run.sh" run --hook-stage pre-push

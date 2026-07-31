@@ -36,7 +36,9 @@ def start_setup() -> None:
 def main() -> int:
     import argparse
 
-    parser = argparse.ArgumentParser(description="HAT button → setup mode (needs hat/patch_setup_button.py).")
+    parser = argparse.ArgumentParser(
+        description="HAT button → setup mode (needs hat/patch_setup_button.py)."
+    )
     parser.add_argument("--device", default=DEFAULT_DEVICE)
     parser.add_argument("--baud", type=int, default=115200)
     args = parser.parse_args()

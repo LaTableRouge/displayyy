@@ -5,14 +5,15 @@ from __future__ import annotations
 import datetime as dt
 import json
 import os
+import subprocess
+import sys
 import threading
 import time
 from pathlib import Path
-from typing import Any, Dict
-
-from flask import Flask, redirect, render_template, request, session, url_for
+from typing import Any
 
 from apply_settings import apply_all, load_config
+from flask import Flask, redirect, render_template, request, session, url_for
 from network import current_timezone, list_saved_wifi_names, list_timezones
 
 SETUP_DIR = Path(__file__).resolve().parent
@@ -20,8 +21,6 @@ REPO_ROOT = SETUP_DIR.parent
 CONFIG_PATH = REPO_ROOT / "config.json"
 CONTENT_PATH = REPO_ROOT / "content.json"
 PENDING_PATH = Path("/run/displayyy-wizard-pending.json")
-
-import sys
 
 sys.path.insert(0, str(REPO_ROOT / "app"))
 from categories import category_rows, load_content, wizard_title  # noqa: E402
@@ -34,11 +33,11 @@ app = Flask(
 app.secret_key = os.environ.get("DISPLAYYY_SETUP_SECRET", "displayyy-local-setup-only")
 
 
-def _content_categories(cfg: Dict[str, Any] | None = None) -> list[Dict[str, str]]:
+def _content_categories(cfg: dict[str, Any] | None = None) -> list[dict[str, str]]:
     return category_rows(load_content(CONTENT_PATH), cfg)
 
 
-def _cfg_defaults() -> Dict[str, Any]:
+def _cfg_defaults() -> dict[str, Any]:
     cfg = load_config(CONFIG_PATH)
     refresh = cfg.get("refresh", {})
     display = cfg.get("display", {})
@@ -49,9 +48,7 @@ def _cfg_defaults() -> Dict[str, Any]:
     if not isinstance(intros, list) or not intros:
         intros = [str(cfg.get("intro", "Pour aujourd'hui :"))]
     categories = _content_categories(cfg)
-    show_map = {
-        row["key"]: bool(show.get(row["key"], True)) for row in categories
-    }
+    show_map = {row["key"]: bool(show.get(row["key"], True)) for row in categories}
     try:
         rotate = int(display.get("rotate", 0))
     except (TypeError, ValueError):
@@ -73,7 +70,7 @@ def _cfg_defaults() -> Dict[str, Any]:
     }
 
 
-def _wizard() -> Dict[str, Any]:
+def _wizard() -> dict[str, Any]:
     if "wizard" not in session:
         session["wizard"] = _cfg_defaults()
     return session["wizard"]
@@ -104,8 +101,6 @@ def _run(
     timeout: int = 60,
     cwd: Path | None = None,
 ) -> subprocess.CompletedProcess:
-    import subprocess
-
     print(f"+ {' '.join(cmd)}", flush=True)
     try:
         return subprocess.run(
@@ -160,7 +155,7 @@ def _poweroff_now() -> None:
             print(f"poweroff failed: {exc}", flush=True)
 
 
-def _finish_background(wizard: Dict[str, Any]) -> None:
+def _finish_background(wizard: dict[str, Any]) -> None:
     """Apply settings, refresh screen. Halt is already scheduled (+2 min) on finish click."""
     from network import (
         connect_wifi,
@@ -350,9 +345,7 @@ def step(name: str):
 
         action = request.form.get("action", "next")
         # Stay on intros page after add/remove.
-        if name == "intros" and (
-            action == "add_intro" or str(action).startswith("remove_intro:")
-        ):
+        if name == "intros" and (action == "add_intro" or str(action).startswith("remove_intro:")):
             return redirect(url_for("step", name="intros"))
         if action == "back" and idx > 0:
             return redirect(url_for("step", name=STEPS[idx - 1][0]))
@@ -384,7 +377,7 @@ def step(name: str):
                 )
             return redirect(url_for("step", name=STEPS[idx + 1][0]))
 
-    ctx: Dict[str, Any] = {
+    ctx: dict[str, Any] = {
         "name": name,
         "title": STEPS[idx][1],
         "step_index": idx,
@@ -416,11 +409,7 @@ def step(name: str):
 
     if name == "done":
         show_map = w.get("show") or {}
-        parts = [
-            wizard_title(k)
-            for k, on in show_map.items()
-            if on
-        ]
+        parts = [wizard_title(k) for k, on in show_map.items() if on]
         ctx["content_summary"] = ", ".join(parts) if parts else "rien de sélectionné"
         rot = int(w.get("rotate", 0) or 0)
         ctx["rotate_summary"] = "inversé (180°)" if rot == 180 else "normal (0°)"

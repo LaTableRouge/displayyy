@@ -1,0 +1,9 @@
+{
+	"profile": "jinja",
+	"extension": "html",
+	"indent": 2,
+	"max_line_length": 120,
+	"format_attribute_template_tags": true,
+	"close_void_tags": true,
+	"ignore": "H021,H025,H030"
+}

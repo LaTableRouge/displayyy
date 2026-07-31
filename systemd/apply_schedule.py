@@ -4,7 +4,6 @@ import json
 import subprocess
 from pathlib import Path
 
-
 REFRESH_EVERY = ("minute", "hour", "day")
 
 
@@ -39,9 +38,7 @@ def load_refresh_settings(config_path: Path) -> tuple[str, str]:
         every = str(refresh.get("every", every)).strip().lower()
         at = str(refresh.get("at", at)).strip() or at
     if every not in REFRESH_EVERY:
-        raise ValueError(
-            f"config.refresh.every must be one of {REFRESH_EVERY}, got {every!r}"
-        )
+        raise ValueError(f"config.refresh.every must be one of {REFRESH_EVERY}, got {every!r}")
     return every, at
 
 
@@ -89,7 +86,9 @@ def main() -> int:
     timer_path = Path(args.timer_path)
     timer_path.write_text(timer_text, encoding="utf-8")
     calendar = timer_calendar(every, at)
-    print(f"Wrote timer: {timer_path} (refresh.every={every}, OnCalendar={calendar}, OnBootSec=2min)")
+    print(
+        f"Wrote timer: {timer_path} (refresh.every={every}, OnCalendar={calendar}, OnBootSec=2min)"
+    )
 
     if args.restart:
         subprocess.run(["systemctl", "daemon-reload"], check=True)

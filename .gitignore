@@ -5,3 +5,14 @@ lists/*
 image_sequence/
 !image_sequence/.gitkeep
 *.test.json
+
+# Python / tooling
+__pycache__/
+*.py[cod]
+.ruff_cache/
+.mypy_cache/
+.pytest_cache/
+.venv/
+venv/
+*.egg-info/
+.pre-commit-cache/

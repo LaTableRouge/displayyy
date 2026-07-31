@@ -44,7 +44,9 @@ def render_setup_image(
 
     y = 80
     title = "Configuration rapide"
-    draw.text(((width - _text_width(draw, title, title_font)) // 2, y), title, fill=0, font=title_font)
+    draw.text(
+        ((width - _text_width(draw, title, title_font)) // 2, y), title, fill=0, font=title_font
+    )
     y += 110
 
     blocks = [

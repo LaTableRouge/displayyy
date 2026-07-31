@@ -1,10 +1,10 @@
 {
-  "intro": "À découvrir ou à redécouvrir :",
+  "intro": "\u00c0 d\u00e9couvrir ou \u00e0 red\u00e9couvrir :",
   "intro_options": [
-    "À découvrir ou à redécouvrir :",
+    "\u00c0 d\u00e9couvrir ou \u00e0 red\u00e9couvrir :",
     "Aujourd'hui, je te propose :",
-    "À regarder, à écouter, à suivre :",
-    "La sélection du jour :",
+    "\u00c0 regarder, \u00e0 \u00e9couter, \u00e0 suivre :",
+    "La s\u00e9lection du jour :",
     "Pour aujourd'hui :"
   ],
   "font": {
@@ -24,13 +24,13 @@
       "albums": "Album :",
       "tracks": "Musique :",
       "movies": "Film :",
-      "shows": "Série :"
+      "shows": "S\u00e9rie :"
     },
     "titles": {
       "albums": "Albums",
       "tracks": "Musiques",
       "movies": "Films",
-      "shows": "Séries"
+      "shows": "S\u00e9ries"
     }
   },
   "battery": {

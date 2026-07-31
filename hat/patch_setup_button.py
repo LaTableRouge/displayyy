@@ -9,7 +9,11 @@ import sys
 from pathlib import Path
 
 DEFAULT_LIB = (
-    Path.home() / "Power-Management-HAT-B" / "lib" / "Power_Management_Lib" / "Power_Management_Lib.c"
+    Path.home()
+    / "Power-Management-HAT-B"
+    / "lib"
+    / "Power_Management_Lib"
+    / "Power_Management_Lib.c"
 )
 
 MARKER = "/* displayyy: setup on short PWR press */"

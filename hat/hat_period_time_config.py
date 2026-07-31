@@ -10,7 +10,6 @@ import re
 import sys
 from pathlib import Path
 
-
 DEFAULT_PERIOD_TIME_C = Path.home() / "Power-Management-HAT-B" / "examples" / "Period_Time.c"
 
 SET_TIME_RE = re.compile(
@@ -75,9 +74,8 @@ def compute_times(
         mode = f"TEST: wake in {test_in_minutes} min"
     else:
         on_h, on_m, on_s = parse_at(at)
-        wake = (
-            dt.datetime.combine(dt.date.today(), dt.time(on_h, on_m, on_s))
-            - dt.timedelta(seconds=wake_early_seconds)
+        wake = dt.datetime.combine(dt.date.today(), dt.time(on_h, on_m, on_s)) - dt.timedelta(
+            seconds=wake_early_seconds
         )
         mode = f"production refresh.at = {at}"
     off = wake + dt.timedelta(minutes=off_minutes_after)
