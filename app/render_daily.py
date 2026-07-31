@@ -16,12 +16,10 @@ from PIL import Image, ImageDraw, ImageFont
 # Same folder as this script (works when run as python3 app/render_daily.py)
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from hat_uart import BatteryStatus, read_battery_status  # noqa: E402
-
-CATEGORY_LINES = (
-    ("Album :", "albums"),
-    ("Musique :", "tracks"),
-    ("Film :", "movies"),
-    ("Série :", "shows"),
+from categories import (  # noqa: E402
+    category_label,
+    enabled_category_keys,
+    list_category_keys,
 )
 
 
@@ -191,16 +189,9 @@ def load_config(path: Path) -> Dict:
 
 
 def validate_config(cfg: Dict) -> None:
-    show = cfg["display"]["show"]
-    if not (
-        show.get("albums")
-        or show.get("tracks")
-        or show.get("movies")
-        or show.get("shows")
-    ):
-        raise ValueError(
-            "At least one of display.show.albums/tracks/movies/shows must be true."
-        )
+    show = cfg.get("display", {}).get("show") or {}
+    if isinstance(show, dict) and show and not any(bool(v) for v in show.values()):
+        raise ValueError("At least one display.show.<category> must be true.")
     font_cfg = cfg["font"]
     if int(font_cfg["text_size_min"]) < 10:
         raise ValueError("config.font.text_size_min must be >= 10.")
@@ -431,11 +422,8 @@ def format_line(prefix: str, item: Dict) -> str:
 def log_daily_console(cfg: Dict, today: dt.date, picks: Dict[str, Dict]) -> None:
     """Print the same intro and item lines as the e-paper layout (for systemd logs)."""
     print(choose_intro(cfg, today))
-    show_cfg = cfg["display"]["show"]
-    for prefix, key in CATEGORY_LINES:
-        if not show_cfg.get(key):
-            continue
-        print(format_line(prefix, picks[key]))
+    for key in picks:
+        print(format_line(category_label(key, cfg), picks[key]))
 
 
 def line_height(draw: ImageDraw.ImageDraw, font: ImageFont.ImageFont) -> int:
@@ -625,7 +613,6 @@ def build_image(
     item_max_lines = int(cfg["layout"]["item_max_lines"])
     text_pad = int(cfg["layout"].get("text_pad", 36))
     text_border = int(cfg["layout"].get("text_border", 4))
-    show_cfg = cfg["display"]["show"]
     battery_cfg = cfg["battery"]
     title_size = int(cfg["font"]["title_size"])
     text_size_max = int(cfg["font"]["text_size_max"])
@@ -639,10 +626,8 @@ def build_image(
     blocks: List[Tuple[ImageFont.ImageFont, List[str], int]] = []
     blocks.append((font_title, [intro], intro_gap))
 
-    for prefix, key in CATEGORY_LINES:
-        if not show_cfg.get(key):
-            continue
-        line_text = format_line(prefix, picks[key])
+    for key, item in picks.items():
+        line_text = format_line(category_label(key, cfg), item)
         item_font, lines = fit_item_lines(
             draw=draw,
             text=line_text,
@@ -774,11 +759,15 @@ def main() -> int:
     today = now.date()
     every = refresh_every(cfg)
     day_key = period_key(every, now)
-    enabled_categories = [
-        c
-        for c in ("albums", "tracks", "movies", "shows")
-        if bool(cfg["display"]["show"].get(c))
-    ]
+    content_keys = list_category_keys(data)
+    if not content_keys:
+        raise ValueError(f"No category lists found in {json_path}")
+    enabled_categories = enabled_category_keys(data, cfg)
+    if not enabled_categories:
+        raise ValueError(
+            "No enabled categories: turn on at least one display.show.<key> "
+            f"matching content.json ({', '.join(content_keys)})."
+        )
 
     picks = dict(history.get("daily", {}).get(day_key, {}))
     seed = stable_seed_for_period(day_key)
@@ -795,6 +784,8 @@ def main() -> int:
             args.max_history_days,
         )
         picks[category] = {"item": picked, "key": item_key(picked)}
+    # Drop stale categories from older configs / disabled keys.
+    picks = {c: picks[c] for c in enabled_categories if c in picks}
     history.setdefault("daily", {})[day_key] = picks
 
     picked_items = {category: picks[category]["item"] for category in enabled_categories}

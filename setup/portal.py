@@ -18,7 +18,13 @@ from network import current_timezone, list_saved_wifi_names, list_timezones
 SETUP_DIR = Path(__file__).resolve().parent
 REPO_ROOT = SETUP_DIR.parent
 CONFIG_PATH = REPO_ROOT / "config.json"
+CONTENT_PATH = REPO_ROOT / "content.json"
 PENDING_PATH = Path("/run/displayyy-wizard-pending.json")
+
+import sys
+
+sys.path.insert(0, str(REPO_ROOT / "app"))
+from categories import category_rows, load_content, wizard_title  # noqa: E402
 
 app = Flask(
     __name__,
@@ -28,15 +34,30 @@ app = Flask(
 app.secret_key = os.environ.get("DISPLAYYY_SETUP_SECRET", "displayyy-local-setup-only")
 
 
+def _content_categories(cfg: Dict[str, Any] | None = None) -> list[Dict[str, str]]:
+    return category_rows(load_content(CONTENT_PATH), cfg)
+
+
 def _cfg_defaults() -> Dict[str, Any]:
     cfg = load_config(CONFIG_PATH)
     refresh = cfg.get("refresh", {})
-    show = cfg.get("display", {}).get("show", {})
+    display = cfg.get("display", {})
+    show = display.get("show", {}) or {}
     setup = cfg.get("setup", {})
     now = dt.datetime.now()
     intros = cfg.get("intro_options") or []
     if not isinstance(intros, list) or not intros:
         intros = [str(cfg.get("intro", "Pour aujourd'hui :"))]
+    categories = _content_categories(cfg)
+    show_map = {
+        row["key"]: bool(show.get(row["key"], True)) for row in categories
+    }
+    try:
+        rotate = int(display.get("rotate", 0))
+    except (TypeError, ValueError):
+        rotate = 0
+    if rotate not in (0, 180):
+        rotate = 0
     return {
         "timezone": setup.get("timezone") or current_timezone(),
         "manual_date": now.strftime("%Y-%m-%d"),
@@ -47,10 +68,8 @@ def _cfg_defaults() -> Dict[str, Any]:
         "intro_options": [str(x) for x in intros],
         "refresh_every": str(refresh.get("every", "day")),
         "refresh_at": str(refresh.get("at", "00:05")),
-        "show_albums": bool(show.get("albums", True)),
-        "show_tracks": bool(show.get("tracks", True)),
-        "show_movies": bool(show.get("movies", True)),
-        "show_shows": bool(show.get("shows", True)),
+        "show": show_map,
+        "rotate": rotate,
     }
 
 
@@ -275,10 +294,17 @@ def step(name: str):
             w["refresh_every"] = request.form.get("refresh_every", "day")
             w["refresh_at"] = request.form.get("refresh_at", "00:05")
         elif name == "display":
-            w["show_albums"] = request.form.get("show_albums") == "on"
-            w["show_tracks"] = request.form.get("show_tracks") == "on"
-            w["show_movies"] = request.form.get("show_movies") == "on"
-            w["show_shows"] = request.form.get("show_shows") == "on"
+            categories = _content_categories()
+            show_map = dict(w.get("show") or {})
+            for row in categories:
+                key = row["key"]
+                show_map[key] = request.form.get(f"show_{key}") == "on"
+            w["show"] = show_map
+            try:
+                rotate = int(request.form.get("rotate", w.get("rotate", 0)))
+            except (TypeError, ValueError):
+                rotate = 0
+            w["rotate"] = rotate if rotate in (0, 180) else 0
         elif name == "intros":
             opts = list(w.get("intro_options") or [])
             action = request.form.get("action", "")
@@ -331,22 +357,16 @@ def step(name: str):
         if action == "back" and idx > 0:
             return redirect(url_for("step", name=STEPS[idx - 1][0]))
         if action == "next" and idx < len(STEPS) - 1:
-            if name == "display" and not any(
-                (
-                    w.get("show_albums"),
-                    w.get("show_tracks"),
-                    w.get("show_movies"),
-                    w.get("show_shows"),
-                )
-            ):
+            if name == "display" and not any((w.get("show") or {}).values()):
                 return render_template(
                     "display.html",
-                    error="Cochez au moins une catégorie (albums, musiques, films ou séries).",
+                    error="Cochez au moins une catégorie.",
                     name=name,
                     title=STEPS[idx][1],
                     step_index=idx,
                     step_total=len(STEPS),
                     wizard=w,
+                    categories=_content_categories(),
                     now=dt.datetime.now().strftime("%H:%M:%S"),
                     date=dt.datetime.now().strftime("%A %d %B %Y"),
                 )
@@ -383,17 +403,27 @@ def step(name: str):
         tz_all = list_timezones()
         ctx["timezones"] = [z for z in tz_all if z.startswith("Europe/")] or tz_all[:40]
 
+    if name == "display":
+        categories = _content_categories()
+        show_map = dict(w.get("show") or {})
+        for row in categories:
+            show_map.setdefault(row["key"], True)
+        w["show"] = show_map
+        session["wizard"] = w
+        session.modified = True
+        ctx["categories"] = categories
+        ctx["wizard"] = w
+
     if name == "done":
-        parts = []
-        if w.get("show_albums"):
-            parts.append("albums")
-        if w.get("show_tracks"):
-            parts.append("musiques")
-        if w.get("show_movies"):
-            parts.append("films")
-        if w.get("show_shows"):
-            parts.append("séries")
+        show_map = w.get("show") or {}
+        parts = [
+            wizard_title(k)
+            for k, on in show_map.items()
+            if on
+        ]
         ctx["content_summary"] = ", ".join(parts) if parts else "rien de sélectionné"
+        rot = int(w.get("rotate", 0) or 0)
+        ctx["rotate_summary"] = "inversé (180°)" if rot == 180 else "normal (0°)"
         md = w.get("manual_date") or ""
         mt = (w.get("manual_time") or "")[:5]
         ctx["time_summary"] = f"{md} {mt}".strip() if md else "—"

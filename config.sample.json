@@ -19,7 +19,19 @@
       "movies": true,
       "shows": true
     },
-    "rotate": 0
+    "rotate": 0,
+    "labels": {
+      "albums": "Album :",
+      "tracks": "Musique :",
+      "movies": "Film :",
+      "shows": "Série :"
+    },
+    "titles": {
+      "albums": "Albums",
+      "tracks": "Musiques",
+      "movies": "Films",
+      "shows": "Séries"
+    }
   },
   "battery": {
     "show_only_when_low": true,

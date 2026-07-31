@@ -362,8 +362,10 @@ Full guide: [`setup/README.md`](setup/README.md).
 |-----|---------|
 | `refresh.every` / `refresh.at` | Schedule (`day` + `00:05` default) |
 | `power.shutdown_after_refresh` | Halt Pi after successful e-paper write |
-| `display.rotate` | `0` or `180` (upside-down mount) |
-| `display.show.*` | Toggle albums / tracks / movies / shows |
+| `display.rotate` | `0` or `180` (upside-down mount; also in the setup wizard) |
+| `display.show.*` | Toggle each top-level list key from `content.json` (new keys default on) |
+| `display.labels.*` | Optional e-paper prefixes (`"Album :"`, …); else built-in / humanized |
+| `display.titles.*` | Optional wizard checkbox titles |
 | `battery.show_only_when_low` | Icon only when ≤ `low_threshold_percent` |
 | `battery.uart.voltage_absent_max` | Below this `Vin` → no-battery icon (default `3.0` V) |
 | `battery.show_absent_icon` | Show ⊗ battery when absent (default `true`) |

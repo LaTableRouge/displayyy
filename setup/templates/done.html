@@ -23,6 +23,7 @@
     {% endif %}
   </li>
   <li><strong>À l’écran</strong> : {{ content_summary }}</li>
+  <li><strong>Orientation</strong> : {{ rotate_summary }}</li>
   <li><strong>Phrases d’intro</strong> : {{ intros_summary }}</li>
 </ul>
 <form method="post" id="step-form" action="{{ url_for('step', name='done') }}">

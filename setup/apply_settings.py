@@ -2,13 +2,13 @@
 
 from __future__ import annotations
 
+import datetime as dt
 import json
 import subprocess
 from pathlib import Path
 from typing import Any, Dict
 
 from network import connect_wifi, set_system_datetime, set_timezone
-import datetime as dt
 
 
 def load_config(path: Path) -> Dict[str, Any]:
@@ -28,10 +28,8 @@ def merge_wizard_into_config(
     timezone: str,
     refresh_every: str,
     refresh_at: str,
-    show_albums: bool,
-    show_tracks: bool,
-    show_movies: bool,
-    show_shows: bool,
+    show: Dict[str, bool] | None = None,
+    rotate: int = 0,
     wifi_enabled: bool = True,
     bluetooth_enabled: bool = True,
     intro_options: list | None = None,
@@ -40,10 +38,12 @@ def merge_wizard_into_config(
     cfg["refresh"]["every"] = refresh_every
     cfg["refresh"]["at"] = refresh_at
     cfg.setdefault("display", {}).setdefault("show", {})
-    cfg["display"]["show"]["albums"] = show_albums
-    cfg["display"]["show"]["tracks"] = show_tracks
-    cfg["display"]["show"]["movies"] = show_movies
-    cfg["display"]["show"]["shows"] = show_shows
+    if show is not None:
+        # Replace toggles for known keys; keep unrelated show keys if any.
+        for key, enabled in show.items():
+            cfg["display"]["show"][str(key)] = bool(enabled)
+    rotate = int(rotate)
+    cfg["display"]["rotate"] = rotate if rotate in (0, 180) else 0
     cfg.setdefault("setup", {})
     cfg["setup"]["timezone"] = timezone
     cfg["setup"]["wifi_enabled"] = wifi_enabled
@@ -66,24 +66,32 @@ def apply_all(
     log: list[str] = []
     config_path = repo_root / "config.json"
 
+    show_map = wizard.get("show")
+    if not isinstance(show_map, dict):
+        # Legacy wizard fields
+        show_map = {
+            "albums": bool(wizard.get("show_albums", True)),
+            "tracks": bool(wizard.get("show_tracks", True)),
+            "movies": bool(wizard.get("show_movies", True)),
+            "shows": bool(wizard.get("show_shows", True)),
+        }
+
     cfg = load_config(config_path)
     cfg = merge_wizard_into_config(
         cfg,
         timezone=wizard["timezone"],
         refresh_every=wizard["refresh_every"],
         refresh_at=wizard["refresh_at"],
-        show_albums=wizard["show_albums"],
-        show_tracks=wizard["show_tracks"],
-        show_movies=wizard["show_movies"],
-        show_shows=wizard["show_shows"],
+        show={str(k): bool(v) for k, v in show_map.items()},
+        rotate=int(wizard.get("rotate", cfg.get("display", {}).get("rotate", 0)) or 0),
         wifi_enabled=bool(wizard.get("wifi_enabled", True)),
         bluetooth_enabled=bool(wizard.get("bluetooth_enabled", True)),
         intro_options=wizard.get("intro_options"),
     )
     # Safety: never persist an empty content selection (breaks daily refresh).
     show = cfg["display"]["show"]
-    if not any(show.get(k) for k in ("albums", "tracks", "movies", "shows")):
-        for k in ("albums", "tracks", "movies", "shows"):
+    if show and not any(show.values()):
+        for k in show:
             show[k] = True
         log.append("Contenu : aucune case cochée → tout réactivé.")
     if not cfg.get("intro_options"):
@@ -91,6 +99,9 @@ def apply_all(
         log.append("Phrases d'intro : valeur par défaut restaurée.")
     save_config(config_path, cfg)
     log.append("Réglages enregistrés.")
+    log.append(f"Orientation : {cfg['display']['rotate']}°")
+    enabled = [k for k, v in show.items() if v]
+    log.append(f"Contenu : {', '.join(enabled) if enabled else '—'}")
     log.append(
         f"Préférence connexions : Wi‑Fi "
         f"{'on' if cfg['setup']['wifi_enabled'] else 'off'}, "

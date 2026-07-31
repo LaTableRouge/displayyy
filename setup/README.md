@@ -8,7 +8,7 @@ Author Clock–style provisioning: **short PWR press** (after HAT patch) → Wi�
 2. **Wi‑Fi** (optional — leave empty to keep current)  
 3. **Timezone + date/time** (manual, or “use this phone’s time”)  
 4. **Refresh schedule** (`refresh.every`, `refresh.at`)  
-5. **Contenu** (albums / tracks / movies / shows)  
+5. **Contenu + orientation** (clés de `content.json` + rotate 0/180)  
 6. **Phrases d'intro** (ajouter / retirer, min. 1)  
 7. **Wi‑Fi / Bluetooth** on/off  
 8. Save → refresh screen → soft shutdown  

@@ -5,8 +5,11 @@ Daily picks, image render, IT8951 write, battery icons (UART), optional shutdown
 | File | Role |
 |------|------|
 | `render_daily.py` | Main script |
+| `categories.py` | Discover media pools from `content.json` keys |
 | `hat_uart.py` | Battery from HAT `Vin_Voltage` |
 | `requirements.txt` | Pillow, pyserial |
+
+Categories are whatever top-level **lists** exist in `content.json` (e.g. `albums`, `movies`, or a new `podcasts`). Enable/disable via `display.show.<key>`; optional French labels via `display.labels` / `display.titles`.
 
 Samples live at the **repo root**: `config.sample.json`, `content.sample.json` (copy to `config.json` / `content.json`).
 
