@@ -38,6 +38,38 @@ Lints: Python (Ruff), CSS/JSON (Prettier), HTML/Jinja (`setup/templates`, djLint
 
 ---
 
+## Releases & updates
+
+Tag a version on GitHub → Actions builds a **runtime-only** package (no READMEs, no linters/docker/hooks, no local `config.json` / `content.json` / `image_sequence`).
+
+### Publish (laptop)
+
+```bash
+git checkout main
+git pull
+git tag v0.2.0
+git push origin v0.2.0
+```
+
+Release assets: `displayyy-v0.2.0.tar.gz` / `.zip` containing `app/`, `setup/`, `hat/`, `systemd/`, samples, `VERSION`, `scripts/update-from-release.sh`.
+
+### Update the Pi
+
+From the install root (`~/displayyy`):
+
+```bash
+# first time after installing from git, or after copying the script once:
+chmod +x scripts/update-from-release.sh
+
+./scripts/update-from-release.sh          # latest
+./scripts/update-from-release.sh v0.2.0   # specific tag
+```
+
+Keeps: `config.json`, `content.json`, `history.json`, `image_sequence/`.  
+Overwrites: code trees + sample configs. Refreshes systemd units under `/etc` if they already exist (needs sudo).
+
+---
+
 ## How it works
 
 ```text
