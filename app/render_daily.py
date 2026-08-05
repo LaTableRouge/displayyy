@@ -8,6 +8,7 @@ import random
 import re
 import subprocess
 import sys
+import time
 from pathlib import Path
 from typing import Optional
 
@@ -21,6 +22,15 @@ from categories import (  # noqa: E402
     category_label,
     enabled_category_keys,
     list_category_keys,
+)
+from battery_forecast import (  # noqa: E402
+    BatteryDisplay,
+    estimate_days_left,
+    record_battery_sample,
+    resolve_battery_display,
+    should_wait_for_usb_full,
+    usb_is_charging,
+    usb_is_full,
 )
 from hat_uart import BatteryStatus, read_battery_status  # noqa: E402
 
@@ -136,6 +146,18 @@ def default_config() -> dict:
         "battery": {
             "show_only_when_low": True,
             "low_threshold_percent": 20,
+            "warn_percent": 30,
+            "warn_days_left": 2,
+            "forecast_enabled": True,
+            "forecast_samples": 7,
+            "reserve_percent": 20,
+            "show_usb_status": True,
+            "full_percent": 95,
+            "usb_charge_hours": 6,
+            "skip_shutdown_while_usb_charging": True,
+            "refresh_when_usb_full": True,
+            "usb_poll_minutes": 15,
+            "usb_charge_wait_hours": 12,
             "uart": {
                 "device": "/dev/serial0",
                 "baud": 115200,
@@ -361,21 +383,133 @@ def get_battery_status(cfg: Optional[dict] = None) -> BatteryStatus:
         return BatteryStatus("unknown")
 
 
-def format_battery_log(status: BatteryStatus) -> str:
+def format_battery_log(status: BatteryStatus, *, days_left: Optional[float] = None) -> str:
     if status.state == "absent":
         v = status.voltage_v
-        return f"absent (Vin={v:.2f}V)" if v is not None else "absent"
+        base = f"absent (Vin={v:.2f}V)" if v is not None else "absent"
+        return base
+    if status.state == "usb":
+        parts = ["usb"]
+        if status.current_ma is not None:
+            parts.append(f"I={status.current_ma:.0f}mA")
+        return " ".join(parts)
     if status.percent is not None:
-        return f"{status.percent}% ({status.state})"
+        base = f"{status.percent}% ({status.state})"
+        if days_left is not None:
+            base += f", ~{max(1, int(round(days_left)))}j"
+        return base
     return status.state
 
 
-def should_shutdown_after_refresh(cfg: dict, args: argparse.Namespace, wrote_epaper: bool) -> bool:
+def should_shutdown_after_refresh(
+    cfg: dict,
+    args: argparse.Namespace,
+    wrote_epaper: bool,
+    *,
+    battery_status: Optional[BatteryStatus] = None,
+    battery_display: Optional[BatteryDisplay] = None,
+) -> bool:
     if args.no_shutdown_after_refresh or not wrote_epaper:
         return False
-    if args.shutdown_after_refresh:
-        return True
-    return bool(cfg.get("power", {}).get("shutdown_after_refresh"))
+    want = bool(args.shutdown_after_refresh) or bool(
+        cfg.get("power", {}).get("shutdown_after_refresh")
+    )
+    if not want:
+        return False
+    bcfg = cfg.get("battery") or {}
+    if (
+        bcfg.get("skip_shutdown_while_usb_charging", True)
+        and not bcfg.get("refresh_when_usb_full", True)
+        and battery_status
+        and battery_display
+    ):
+        if battery_status.state == "usb" and usb_is_charging(battery_display):
+            return False
+    return True
+
+
+def finalize_image(img: Image.Image, cfg: dict) -> Image.Image:
+    rotate = int(cfg.get("display", {}).get("rotate", 0))
+    if rotate == 180:
+        rotate180 = getattr(getattr(Image, "Transpose", Image), "ROTATE_180", Image.ROTATE_180)
+        return img.transpose(rotate180)
+    return img
+
+
+def write_epaper_image(img: Image.Image, cfg: dict, args: argparse.Namespace) -> None:
+    epaper_cfg = cfg.get("epaper", {})
+    backend = (args.epaper_backend or epaper_cfg.get("backend") or "it8951").strip().lower()
+    vcom = float(args.vcom if args.vcom is not None else epaper_cfg.get("vcom", -1.25))
+    module_name = args.waveshare_module
+    if module_name == "epd7in8_V2" and epaper_cfg.get("waveshare_module"):
+        module_name = str(epaper_cfg["waveshare_module"])
+    try_write_epaper(img, backend, vcom, module_name)
+    print(f"E-paper update successful ({backend}, vcom={vcom}).")
+
+
+def wait_usb_full_and_refresh(
+    cfg: dict,
+    args: argparse.Namespace,
+    history: dict,
+    *,
+    today: dt.date,
+    picks: dict[str, dict],
+    background: Optional[Image.Image],
+    battery_status: BatteryStatus,
+    battery_display: BatteryDisplay,
+) -> tuple[BatteryStatus, BatteryDisplay]:
+    """
+    Poll while USB + Charge; when Plein, refresh e-paper once more.
+    Returns final status/display (full, unplugged, or timed out).
+    """
+    if args.battery_absent or args.battery_percent is not None:
+        return battery_status, battery_display
+    if not should_wait_for_usb_full(cfg, battery_status, battery_display):
+        return battery_status, battery_display
+
+    bcfg = cfg.get("battery") or {}
+    poll_min = max(1, int(bcfg.get("usb_poll_minutes", 15)))
+    max_hours = max(0.5, float(bcfg.get("usb_charge_wait_hours", 12)))
+    deadline = time.monotonic() + max_hours * 3600.0
+
+    print(
+        f"USB charging: waiting for Plein (poll every {poll_min} min, max {max_hours:.0f} h)…",
+        flush=True,
+    )
+
+    while time.monotonic() < deadline:
+        time.sleep(poll_min * 60)
+        now = dt.datetime.now()
+        status = get_battery_status(cfg)
+        if status.state != "usb":
+            print("USB unplugged — stop waiting for charge.", flush=True)
+            display = resolve_battery_display(cfg, status, history, now=now)
+            return status, display
+
+        display = resolve_battery_display(cfg, status, history, now=now)
+        if usb_is_full(display):
+            print("USB Plein — refreshing e-paper.", flush=True)
+            record_battery_sample(history, when=now, status=status, power="usb")
+            img = build_image(
+                cfg=cfg,
+                today=today,
+                picks=picks,
+                battery_display=display,
+                width=args.width,
+                height=args.height,
+                background=background,
+            )
+            write_epaper_image(finalize_image(img, cfg), cfg, args)
+            return status, display
+
+        label = display.label or display.icon
+        print(f"USB still charging ({label})…", flush=True)
+
+    print("USB charge wait timeout — shutting down anyway.", flush=True)
+    now = dt.datetime.now()
+    status = get_battery_status(cfg)
+    display = resolve_battery_display(cfg, status, history, now=now)
+    return status, display
 
 
 def request_system_shutdown() -> None:
@@ -509,6 +643,63 @@ def draw_battery_low_icon(draw: ImageDraw.ImageDraw, x: int, y: int, scale: int 
     )
 
 
+def draw_battery_full_icon(draw: ImageDraw.ImageDraw, x: int, y: int, scale: int = 1) -> None:
+    body = _battery_body_rect(x, y, scale)
+    w, _h = body[2] - body[0], body[3] - body[1]
+    draw.rectangle(body, outline=0, width=max(1, scale))
+    _draw_battery_tip(draw, body, scale)
+    pad = 2 * scale
+    draw.rectangle(
+        (body[0] + pad, body[1] + pad, body[2] - pad, body[3] - pad),
+        fill=0,
+    )
+
+
+def draw_battery_charging_icon(draw: ImageDraw.ImageDraw, x: int, y: int, scale: int = 1) -> None:
+    body = _battery_body_rect(x, y, scale)
+    draw.rectangle(body, outline=0, width=max(1, scale))
+    _draw_battery_tip(draw, body, scale)
+    cx = (body[0] + body[2]) // 2
+    cy = (body[1] + body[3]) // 2
+    s = 4 * scale
+    draw.polygon(
+        [
+            (cx, cy - s),
+            (cx + s, cy + s // 2),
+            (cx + s // 3, cy + s // 2),
+            (cx, cy + s),
+            (cx - s, cy - s // 2),
+            (cx - s // 3, cy - s // 2),
+        ],
+        fill=0,
+    )
+
+
+def draw_battery_area(
+    draw: ImageDraw.ImageDraw,
+    display: BatteryDisplay,
+    *,
+    width: int,
+    font: ImageFont.ImageFont,
+) -> None:
+    if not display.show:
+        return
+    icon_x, icon_y, icon_scale = width - 180, 60, 2
+    if display.icon == "absent":
+        draw_battery_absent_icon(draw, icon_x, icon_y, scale=icon_scale)
+    elif display.icon == "full":
+        draw_battery_full_icon(draw, icon_x, icon_y, scale=icon_scale)
+    elif display.icon == "charging":
+        draw_battery_charging_icon(draw, icon_x, icon_y, scale=icon_scale)
+    else:
+        draw_battery_low_icon(draw, icon_x, icon_y, scale=icon_scale)
+
+    if display.label:
+        label_x = icon_x - text_width(draw, display.label, font) - (8 * icon_scale)
+        label_y = icon_y + (6 * icon_scale)
+        draw.text((label_x, label_y), display.label, fill=0, font=font)
+
+
 def _battery_body_rect(x: int, y: int, scale: int) -> tuple[int, int, int, int]:
     w, h = 44 * scale, 20 * scale
     return (x, y, x + w, y + h)
@@ -597,7 +788,7 @@ def build_image(
     cfg: dict,
     today: dt.date,
     picks: dict[str, dict],
-    battery_status,
+    battery_display: BatteryDisplay,
     width: int,
     height: int,
     background: Optional[Image.Image] = None,
@@ -615,7 +806,6 @@ def build_image(
     item_max_lines = int(cfg["layout"]["item_max_lines"])
     text_pad = int(cfg["layout"].get("text_pad", 36))
     text_border = int(cfg["layout"].get("text_border", 4))
-    battery_cfg = cfg["battery"]
     title_size = int(cfg["font"]["title_size"])
     text_size_max = int(cfg["font"]["text_size_max"])
     text_size_min = int(cfg["font"]["text_size_min"])
@@ -678,21 +868,8 @@ def build_image(
         if i < len(blocks) - 1:
             y += gap_after
 
-    low_threshold = int(battery_cfg["low_threshold_percent"])
-    show_only_low = bool(battery_cfg["show_only_when_low"])
-    show_absent = bool(battery_cfg.get("show_absent_icon", True))
-    icon_x, icon_y, icon_scale = width - 180, 60, 2
-
-    if battery_status.state == "absent" and show_absent:
-        draw_battery_absent_icon(draw, icon_x, icon_y, scale=icon_scale)
-    elif (
-        battery_status.state == "low"
-        or (
-            battery_status.percent is not None
-            and ((show_only_low and battery_status.percent <= low_threshold) or (not show_only_low))
-        )
-    ) and battery_status.state != "usb":
-        draw_battery_low_icon(draw, icon_x, icon_y, scale=icon_scale)
+    battery_font = load_font(max(22, int(cfg["font"]["text_size_min"]) - 6))
+    draw_battery_area(draw, battery_display, width=width, font=battery_font)
     return img
 
 
@@ -809,6 +986,7 @@ def main() -> int:
 
     if args.battery_absent:
         battery_status = BatteryStatus("absent", voltage_v=0.0)
+        power = "battery"
         print("Battery: absent (override)")
     elif args.battery_percent is not None:
         pct = max(0, min(100, int(args.battery_percent)))
@@ -816,37 +994,36 @@ def main() -> int:
             "low" if pct <= int(cfg.get("battery", {}).get("low_threshold_percent", 20)) else "ok"
         )
         battery_status = BatteryStatus(state, percent=pct)
+        power = "battery"
         print(f"Battery: {pct}% (override)")
     else:
         battery_status = get_battery_status(cfg)
+        power = "usb" if battery_status.state == "usb" else "battery"
+        record_battery_sample(history, when=now, status=battery_status, power=power)
+        days_left = estimate_days_left(history, cfg, now=now)
         if battery_status.state != "unknown":
-            print(f"Battery: {format_battery_log(battery_status)}")
+            print(f"Battery: {format_battery_log(battery_status, days_left=days_left)}")
+
+    battery_display = resolve_battery_display(cfg, battery_status, history, now=now)
+    if battery_display.show and battery_display.label:
+        print(f"Battery display: {battery_display.icon} {battery_display.label}")
+
     img = build_image(
         cfg=cfg,
         today=today,
         picks=picked_items,
-        battery_status=battery_status,
+        battery_display=battery_display,
         width=args.width,
         height=args.height,
         background=background,
     )
-    rotate = int(cfg.get("display", {}).get("rotate", 0))
-    if rotate == 180:
-        # Pillow < 9 uses Image.ROTATE_180; newer uses Image.Transpose.ROTATE_180
-        rotate180 = getattr(getattr(Image, "Transpose", Image), "ROTATE_180", Image.ROTATE_180)
-        img = img.transpose(rotate180)
+    img = finalize_image(img, cfg)
+    if int(cfg.get("display", {}).get("rotate", 0)) == 180:
         print("Display: rotate=180")
 
     if args.write_epaper:
-        epaper_cfg = cfg.get("epaper", {})
-        backend = (args.epaper_backend or epaper_cfg.get("backend") or "it8951").strip().lower()
-        vcom = float(args.vcom if args.vcom is not None else epaper_cfg.get("vcom", -1.25))
-        module_name = args.waveshare_module
-        if module_name == "epd7in8_V2" and epaper_cfg.get("waveshare_module"):
-            module_name = str(epaper_cfg["waveshare_module"])
         try:
-            try_write_epaper(img, backend, vcom, module_name)
-            print(f"E-paper update successful ({backend}, vcom={vcom}).")
+            write_epaper_image(img, cfg, args)
         except Exception as exc:
             print(f"E-paper update failed: {exc}")
             save_history(history_path, history)
@@ -854,7 +1031,25 @@ def main() -> int:
 
         save_history(history_path, history)
 
-        if should_shutdown_after_refresh(cfg, args, wrote_epaper=True):
+        battery_status, battery_display = wait_usb_full_and_refresh(
+            cfg,
+            args,
+            history,
+            today=today,
+            picks=picked_items,
+            background=background,
+            battery_status=battery_status,
+            battery_display=battery_display,
+        )
+        save_history(history_path, history)
+
+        if should_shutdown_after_refresh(
+            cfg,
+            args,
+            wrote_epaper=True,
+            battery_status=battery_status,
+            battery_display=battery_display,
+        ):
             print("Shutting down (power.shutdown_after_refresh).")
             request_system_shutdown()
         return 0

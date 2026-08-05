@@ -380,7 +380,17 @@ Full guide: [`setup/README.md`](setup/README.md).
 | `display.show.*` | Toggle each top-level list key from `content.json` (new keys default on) |
 | `display.labels.*` | Optional e-paper prefixes (`"Album :"`, …); else built-in / humanized |
 | `display.titles.*` | Optional wizard checkbox titles |
-| `battery.show_only_when_low` | Icon only when ≤ `low_threshold_percent` |
+| `battery.show_only_when_low` | Legacy; forecast uses `warn_percent` / `warn_days_left` instead |
+| `battery.warn_percent` | Show low icon when cell ≤ this % (default `30`) |
+| `battery.warn_days_left` | Show icon + `~N j` when forecast ≤ N days (default `2`) |
+| `battery.forecast_enabled` | Track samples in `history.json` and estimate drain |
+| `battery.show_usb_status` | On USB: **Charge** or **Plein** top-right (default `true`) |
+| `battery.full_percent` | Last cell % considered full (default `95`) |
+| `battery.usb_charge_hours` | USB → **Plein** after this many hours plugged (default `6`) |
+| `battery.skip_shutdown_while_usb_charging` | With `refresh_when_usb_full`: wait for Plein instead of halting (default `true`) |
+| `battery.refresh_when_usb_full` | Poll USB, re-render e-paper when **Plein** (default `true`) |
+| `battery.usb_poll_minutes` | Poll interval while charging (default `15`) |
+| `battery.usb_charge_wait_hours` | Max wait before shutdown anyway (default `12`) |
 | `battery.uart.voltage_absent_max` | Below this `Vin` → no-battery icon (default `3.0` V) |
 | `battery.show_absent_icon` | Show ⊗ battery when absent (default `true`) |
 | `epaper.vcom` | IT8951 VCOM from FPC sticker |
@@ -449,7 +459,13 @@ cd f:\laragon\www\perso\displayyy
 +-----------------------------------------------------------+
 ```
 
-White text plate over the daily background frame. Top-right: **no-battery** (⊗) when `Vin` &lt; 3 V, **low-battery** (empty bar) when ≤ 20% on a cell, hidden on USB (`Vin` ≥ 4.5 V).
+White text plate over the daily background frame. Top-right battery area:
+
+- **On battery:** low icon when ≤ `warn_percent` or forecast ≤ `warn_days_left`; label `~N j` when forecast is available.
+- **On USB:** first refresh shows **Charge**; Pi stays on (no shutdown) until **Plein**, then e-paper refreshes again and shuts down. Poll every `usb_poll_minutes` (default 15 min).
+- **No cell:** ⊗ when `Vin` &lt; 3 V.
+
+Samples are stored in `history.json` under `battery.samples` (one per refresh).
 
 ---
 

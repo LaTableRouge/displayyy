@@ -12,8 +12,15 @@ from dataclasses import dataclass
 from typing import Optional
 
 VIN_RE = re.compile(r"Vin_Voltage\(V\)\s*:\s*([\d.]+)", re.IGNORECASE)
+VOUT_CURRENT_RE = re.compile(r"Vout_Current\(MA\)\s*:\s*([\d.]+)", re.IGNORECASE)
 
 DEFAULT_DEVICES: Sequence[str] = ("/dev/serial0", "/dev/ttyAMA0", "/dev/ttyS0")
+
+
+@dataclass(frozen=True)
+class HatTelemetry:
+    vin_voltage_v: Optional[float] = None
+    vout_current_ma: Optional[float] = None
 
 
 @dataclass(frozen=True)
@@ -23,6 +30,7 @@ class BatteryStatus:
     state: str
     percent: Optional[int] = None
     voltage_v: Optional[float] = None
+    current_ma: Optional[float] = None
 
 
 def voltage_to_percent(
@@ -44,31 +52,34 @@ def classify_voltage(
     usb_voltage_threshold: float = 4.5,
     voltage_absent_max: float = 3.0,
     low_threshold_percent: int = 20,
+    current_ma: Optional[float] = None,
 ) -> BatteryStatus:
     if voltage_v is None:
         return BatteryStatus("unknown")
     if voltage_v >= usb_voltage_threshold:
-        return BatteryStatus("usb", percent=100, voltage_v=voltage_v)
+        return BatteryStatus("usb", percent=100, voltage_v=voltage_v, current_ma=current_ma)
     if voltage_v < voltage_absent_max:
-        return BatteryStatus("absent", voltage_v=voltage_v)
+        return BatteryStatus("absent", voltage_v=voltage_v, current_ma=current_ma)
     pct = voltage_to_percent(voltage_v, voltage_min, voltage_max)
     if pct <= low_threshold_percent:
-        return BatteryStatus("low", percent=pct, voltage_v=voltage_v)
-    return BatteryStatus("ok", percent=pct, voltage_v=voltage_v)
+        return BatteryStatus("low", percent=pct, voltage_v=voltage_v, current_ma=current_ma)
+    return BatteryStatus("ok", percent=pct, voltage_v=voltage_v, current_ma=current_ma)
 
 
-def read_vin_voltage_v(
+def read_hat_telemetry(
     device: Optional[str] = None,
     baud: int = 115200,
     timeout_seconds: float = 4.0,
-) -> Optional[float]:
+) -> HatTelemetry:
     try:
         import serial
     except ImportError:
-        return None
+        return HatTelemetry()
 
     devices = (device,) if device else DEFAULT_DEVICES
     deadline = time.monotonic() + timeout_seconds
+    vin: Optional[float] = None
+    current_ma: Optional[float] = None
 
     for path in devices:
         if path is None:
@@ -83,14 +94,33 @@ def read_vin_voltage_v(
                     line = ser.readline().decode("utf-8", errors="ignore")
                 except Exception:
                     break
-                match = VIN_RE.search(line)
-                if match:
-                    return float(match.group(1))
+                vin_match = VIN_RE.search(line)
+                if vin_match:
+                    vin = float(vin_match.group(1))
+                current_match = VOUT_CURRENT_RE.search(line)
+                if current_match:
+                    current_ma = float(current_match.group(1))
+                if vin is not None and current_ma is not None:
+                    return HatTelemetry(vin_voltage_v=vin, vout_current_ma=current_ma)
         finally:
             with contextlib.suppress(Exception):
                 ser.close()
+        if vin is not None:
+            return HatTelemetry(vin_voltage_v=vin, vout_current_ma=current_ma)
 
-    return None
+    return HatTelemetry(vin_voltage_v=vin, vout_current_ma=current_ma)
+
+
+def read_vin_voltage_v(
+    device: Optional[str] = None,
+    baud: int = 115200,
+    timeout_seconds: float = 4.0,
+) -> Optional[float]:
+    return read_hat_telemetry(
+        device=device,
+        baud=baud,
+        timeout_seconds=timeout_seconds,
+    ).vin_voltage_v
 
 
 def read_battery_status(
@@ -103,16 +133,17 @@ def read_battery_status(
     voltage_absent_max: float = 3.0,
     low_threshold_percent: int = 20,
 ) -> BatteryStatus:
-    voltage = read_vin_voltage_v(
+    telemetry = read_hat_telemetry(
         device=device,
         baud=baud,
         timeout_seconds=timeout_seconds,
     )
     return classify_voltage(
-        voltage,
+        telemetry.vin_voltage_v,
         voltage_min=voltage_min,
         voltage_max=voltage_max,
         usb_voltage_threshold=usb_voltage_threshold,
         voltage_absent_max=voltage_absent_max,
         low_threshold_percent=low_threshold_percent,
+        current_ma=telemetry.vout_current_ma,
     )
