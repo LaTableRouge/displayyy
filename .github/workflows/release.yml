@@ -1,0 +1,74 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Resolve version
+        id: ver
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          VERSION="${TAG#v}"
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+          echo "archive=displayyy-${TAG}" >> "$GITHUB_OUTPUT"
+
+      - name: Build package
+        run: |
+          set -euo pipefail
+          ARCHIVE="${{ steps.ver.outputs.archive }}"
+          STAGE="$(mktemp -d)/${ARCHIVE}"
+          mkdir -p "${STAGE}"
+
+          # Runtime trees (no docs / tooling)
+          for dir in app setup hat systemd; do
+            rsync -a \
+              --exclude 'README.md' \
+              --exclude 'README*' \
+              --exclude '__pycache__/' \
+              --exclude '*.pyc' \
+              --exclude '.DS_Store' \
+              "${dir}/" "${STAGE}/${dir}/"
+          done
+
+          # Samples only (never ship local config/content/history)
+          cp config.sample.json content.sample.json "${STAGE}/"
+
+          # Update helper for the Pi
+          mkdir -p "${STAGE}/scripts"
+          cp scripts/update-from-release.sh "${STAGE}/scripts/"
+          chmod +x "${STAGE}/scripts/update-from-release.sh"
+
+          printf '%s\n' "${{ steps.ver.outputs.version }}" > "${STAGE}/VERSION"
+
+          mkdir -p dist
+          tar -C "$(dirname "${STAGE}")" -czf "dist/${ARCHIVE}.tar.gz" "${ARCHIVE}"
+          (cd "$(dirname "${STAGE}")" && zip -qr "${GITHUB_WORKSPACE}/dist/${ARCHIVE}.zip" "${ARCHIVE}")
+
+          echo "Package contents:"
+          tar -tzf "dist/${ARCHIVE}.tar.gz" | head -n 80
+          echo "..."
+          ls -lh dist/
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.ver.outputs.tag }}
+          name: Displayyy ${{ steps.ver.outputs.tag }}
+          generate_release_notes: true
+          files: |
+            dist/${{ steps.ver.outputs.archive }}.tar.gz
+            dist/${{ steps.ver.outputs.archive }}.zip
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
