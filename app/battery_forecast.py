@@ -15,7 +15,7 @@ class BatteryDisplay:
 
     show: bool
     icon: str  # absent | low | charging | full
-    label: Optional[str] = None  # e.g. "~2 j", "Charge", "Plein"
+    label: Optional[str] = None  # e.g. "~2 j" (USB states: icon only)
     days_left: Optional[float] = None
 
 
@@ -131,7 +131,7 @@ def _usb_display(
     charge_hours = float(bcfg.get("usb_charge_hours", 6))
 
     if last_pct is not None and int(last_pct) >= full_pct:
-        return BatteryDisplay(show=True, icon="full", label="Plein")
+        return BatteryDisplay(show=True, icon="full")
 
     usb_since_raw = block.get("usb_since")
     usb_since = _parse_sample_at(str(usb_since_raw)) if usb_since_raw else None
@@ -139,14 +139,14 @@ def _usb_display(
         hours = (now - usb_since).total_seconds() / 3600.0
         if hours >= charge_hours:
             block["last_cell_percent"] = 100
-            return BatteryDisplay(show=True, icon="full", label="Plein")
+            return BatteryDisplay(show=True, icon="full")
 
     usb_samples = [s for s in (block.get("samples") or []) if s.get("power") == "usb"]
     if len(usb_samples) >= 2:
         block["last_cell_percent"] = 100
-        return BatteryDisplay(show=True, icon="full", label="Plein")
+        return BatteryDisplay(show=True, icon="full")
 
-    return BatteryDisplay(show=True, icon="charging", label="Charge")
+    return BatteryDisplay(show=True, icon="charging")
 
 
 def resolve_battery_display(

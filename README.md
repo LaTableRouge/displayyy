@@ -415,7 +415,7 @@ Full guide: [`setup/README.md`](setup/README.md).
 | `battery.warn_percent` | Show low icon when cell ≤ this % (default `30`) |
 | `battery.warn_days_left` | Show icon + `~N j` when forecast ≤ N days (default `2`) |
 | `battery.forecast_enabled` | Track samples in `history.json` and estimate drain |
-| `battery.show_usb_status` | On USB: **Charge** or **Plein** top-right (default `true`) |
+| `battery.show_usb_status` | On USB: charging / full icons top-right (default `true`) |
 | `battery.full_percent` | Last cell % considered full (default `95`) |
 | `battery.usb_charge_hours` | USB → **Plein** after this many hours plugged (default `6`) |
 | `battery.skip_shutdown_while_usb_charging` | Stay up while USB + Charge (default `true`) |
@@ -491,7 +491,7 @@ cd f:\laragon\www\perso\displayyy
 White text plate over the daily background frame. Top-right battery area:
 
 - **On battery:** low icon when ≤ `warn_percent`, or forecast ≤ `warn_days_left` (label `~N j`).
-- **On USB:** **Charge** → Pi stays on, polls every `usb_poll_minutes` (max `usb_charge_wait_hours`) → **Plein** refresh → shutdown.
+- **On USB:** charging icon → Pi stays on, polls every `usb_poll_minutes` (max `usb_charge_wait_hours`) → full icon refresh → shutdown.
 - **No cell:** ⊗ when `Vin` &lt; 3 V.
 
 Samples live in `history.json` → `battery.samples`.
