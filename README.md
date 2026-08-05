@@ -1,6 +1,6 @@
 # Displayyy
 
-Daily media picks on a **Raspberry Pi Zero 2 W** + **Waveshare 7.8″ e-paper** (IT8951): one album, one track, one movie, one show per refresh, with an optional Bad Apple background frame.
+Daily media picks on a **Raspberry Pi Zero 2 W** + **Waveshare 7.8″ e-paper** (IT8951): one item per enabled category from `content.json`, with an optional Bad Apple background frame.
 
 ---
 
@@ -17,12 +17,12 @@ displayyy/
   app/                   ← e-paper refresh  → app/README.md
   setup/                 ← captive portal wizard → setup/README.md
   hat/                   ← HAT firmware helpers → hat/README.md
-  systemd/               ← timer + service → systemd/README.md
+  systemd/               ← timer + services → systemd/README.md
+  scripts/               ← update-from-release.sh + git-hooks/
   docker/                ← pre-commit hook image (laptop)
-  scripts/git-hooks/     ← Docker-backed git hooks
 ```
 
-Three folders only — each has a short README. Runtime data stays at the **repo root** so paths on the Pi stay simple.
+Each of `app/`, `setup/`, `hat/`, `systemd/` has a short README. Runtime data stays at the **repo root**.
 
 ### Dev tooling (laptop)
 
@@ -47,22 +47,20 @@ Tag a version on GitHub → Actions builds a **runtime-only** package (no README
 ```bash
 git checkout main
 git pull
-git tag v0.2.0
+git tag v0.2.0          # or 0.2.0 — both trigger the workflow
 git push origin v0.2.0
 ```
 
-Release assets: `displayyy-v0.2.0.tar.gz` / `.zip` containing `app/`, `setup/`, `hat/`, `systemd/`, samples, `VERSION`, `scripts/update-from-release.sh`.
+Release assets: `displayyy-<tag>.tar.gz` / `.zip` (`app/`, `setup/`, `hat/`, `systemd/`, samples, `VERSION`, `scripts/update-from-release.sh`).
 
 ### Update the Pi
 
 From the install root (`~/displayyy`):
 
 ```bash
-# first time after installing from git, or after copying the script once:
 chmod +x scripts/update-from-release.sh
-
 ./scripts/update-from-release.sh          # latest
-./scripts/update-from-release.sh v0.2.0   # specific tag
+./scripts/update-from-release.sh v0.2.0   # same tag name as on GitHub
 ```
 
 Keeps: `config.json`, `content.json`, `history.json`, `image_sequence/`.  
@@ -209,7 +207,7 @@ python3 -m pip install --break-system-packages "./[rpi]"
 ### 3. Copy project to the Pi
 
 ```powershell
-scp -r app hat systemd README.md config.sample.json content.sample.json `
+scp -r app setup hat systemd scripts README.md config.sample.json content.sample.json `
   admin@192.168.1.45:~/displayyy/
 ```
 
@@ -392,9 +390,11 @@ Short **PWR press** (after `hat/patch_setup_button.py` + flash) → hotspot `Dis
 sudo apt install -y python3-flask
 pip3 install --break-system-packages -r setup/requirements.txt
 python3 hat/patch_setup_button.py   # then rebuild + flash HAT
-sudo cp systemd/displayyy-setup*.service /etc/systemd/system/
+sudo cp systemd/displayyy-setup.service systemd/displayyy-setup-button.service \
+  systemd/displayyy-radios.service /etc/systemd/system/
 sudo systemctl daemon-reload
 sudo systemctl enable --now displayyy-setup-button.service
+sudo systemctl enable displayyy-radios.service
 ```
 
 Manual test: `sudo python3 setup/setup_mode.py --manual`
@@ -412,15 +412,14 @@ Full guide: [`setup/README.md`](setup/README.md).
 | `display.show.*` | Toggle each top-level list key from `content.json` (new keys default on) |
 | `display.labels.*` | Optional e-paper prefixes (`"Album :"`, …); else built-in / humanized |
 | `display.titles.*` | Optional wizard checkbox titles |
-| `battery.show_only_when_low` | Legacy; forecast uses `warn_percent` / `warn_days_left` instead |
 | `battery.warn_percent` | Show low icon when cell ≤ this % (default `30`) |
 | `battery.warn_days_left` | Show icon + `~N j` when forecast ≤ N days (default `2`) |
 | `battery.forecast_enabled` | Track samples in `history.json` and estimate drain |
 | `battery.show_usb_status` | On USB: **Charge** or **Plein** top-right (default `true`) |
 | `battery.full_percent` | Last cell % considered full (default `95`) |
 | `battery.usb_charge_hours` | USB → **Plein** after this many hours plugged (default `6`) |
-| `battery.skip_shutdown_while_usb_charging` | With `refresh_when_usb_full`: wait for Plein instead of halting (default `true`) |
-| `battery.refresh_when_usb_full` | Poll USB, re-render e-paper when **Plein** (default `true`) |
+| `battery.skip_shutdown_while_usb_charging` | Stay up while USB + Charge (default `true`) |
+| `battery.refresh_when_usb_full` | Poll → re-render when **Plein**, then shutdown (default `true`) |
 | `battery.usb_poll_minutes` | Poll interval while charging (default `15`) |
 | `battery.usb_charge_wait_hours` | Max wait before shutdown anyway (default `12`) |
 | `battery.uart.voltage_absent_max` | Below this `Vin` → no-battery icon (default `3.0` V) |
@@ -482,22 +481,20 @@ cd f:\laragon\www\perso\displayyy
 
 ```text
 +-----------------------------------------------------------+
-|                                               [low bat?]  |
+|                                               [battery?]  |
 |              À découvrir ou à redécouvrir :               |
-|                 Album : …                                 |
-|                 Musique : …                               |
-|                 Film : …                                  |
-|                 Série : …                                 |
+|                 <label> : title - creator …               |
+|                 (one line per enabled content.json key)   |
 +-----------------------------------------------------------+
 ```
 
 White text plate over the daily background frame. Top-right battery area:
 
-- **On battery:** low icon when ≤ `warn_percent` or forecast ≤ `warn_days_left`; label `~N j` when forecast is available.
-- **On USB:** first refresh shows **Charge**; Pi stays on (no shutdown) until **Plein**, then e-paper refreshes again and shuts down. Poll every `usb_poll_minutes` (default 15 min).
+- **On battery:** low icon when ≤ `warn_percent`, or forecast ≤ `warn_days_left` (label `~N j`).
+- **On USB:** **Charge** → Pi stays on, polls every `usb_poll_minutes` (max `usb_charge_wait_hours`) → **Plein** refresh → shutdown.
 - **No cell:** ⊗ when `Vin` &lt; 3 V.
 
-Samples are stored in `history.json` under `battery.samples` (one per refresh).
+Samples live in `history.json` → `battery.samples`.
 
 ---
 

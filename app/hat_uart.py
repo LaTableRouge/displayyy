@@ -111,18 +111,6 @@ def read_hat_telemetry(
     return HatTelemetry(vin_voltage_v=vin, vout_current_ma=current_ma)
 
 
-def read_vin_voltage_v(
-    device: Optional[str] = None,
-    baud: int = 115200,
-    timeout_seconds: float = 4.0,
-) -> Optional[float]:
-    return read_hat_telemetry(
-        device=device,
-        baud=baud,
-        timeout_seconds=timeout_seconds,
-    ).vin_voltage_v
-
-
 def read_battery_status(
     device: Optional[str] = None,
     baud: int = 115200,

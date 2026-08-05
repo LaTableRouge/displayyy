@@ -2,28 +2,17 @@
 
 from __future__ import annotations
 
+import argparse
 import sys
 import traceback
 from pathlib import Path
 
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO_ROOT / "app"))
 
-from render_daily import load_config, load_font, try_write_epaper  # noqa: E402
-
-
-def _font(size: int) -> ImageFont.ImageFont:
-    return load_font(size)
-
-
-def _text_width(draw: ImageDraw.ImageDraw, text: str, font: ImageFont.ImageFont) -> int:
-    try:
-        return int(draw.textlength(text, font=font))
-    except Exception:
-        box = draw.textbbox((0, 0), text, font=font)
-        return int(box[2] - box[0])
+from render_daily import load_config, load_font, text_width, try_write_epaper  # noqa: E402
 
 
 def render_setup_image(
@@ -35,17 +24,17 @@ def render_setup_image(
 ) -> Image.Image:
     img = Image.new("L", (width, height), 255)
     draw = ImageDraw.Draw(img)
-    title_font = _font(64)
-    label_font = _font(40)
-    value_font = _font(56)
-    hint_font = _font(36)
+    title_font = load_font(64)
+    label_font = load_font(40)
+    value_font = load_font(56)
+    hint_font = load_font(36)
 
     url_host = portal_url.replace("http://", "").replace("https://", "").rstrip("/")
 
     y = 80
     title = "Configuration rapide"
     draw.text(
-        ((width - _text_width(draw, title, title_font)) // 2, y), title, fill=0, font=title_font
+        ((width - text_width(draw, title, title_font)) // 2, y), title, fill=0, font=title_font
     )
     y += 110
 
@@ -65,8 +54,7 @@ def render_setup_image(
             continue
         draw.text((100, y), label, fill=0, font=hint_font)
         y += 48
-        # Emphasize SSID / URL
-        tw = _text_width(draw, value, value_font)
+        tw = text_width(draw, value, value_font)
         draw.rectangle((90, y - 8, 90 + tw + 40, y + 70), outline=0, width=4)
         draw.text((110, y), value, fill=0, font=value_font)
         y += 100
@@ -92,14 +80,13 @@ def write_setup_screen(
     print(f"Writing setup screen: ssid={ssid!r} url={portal_url!r} rotate={rotate}", flush=True)
     img = render_setup_image(ssid, portal_url, password=password)
     if rotate == 180:
-        img = img.rotate(180, expand=True)
+        rotate180 = getattr(getattr(Image, "Transpose", Image), "ROTATE_180", Image.ROTATE_180)
+        img = img.transpose(rotate180)
     try_write_epaper(img, backend, vcom, module)
     print(f"Setup screen written OK ({ssid})", flush=True)
 
 
 def main() -> int:
-    import argparse
-
     parser = argparse.ArgumentParser(description="Show setup instructions on e-paper.")
     parser.add_argument("--ssid", required=True)
     parser.add_argument("--url", required=True)

@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 import argparse
+import contextlib
 import datetime as dt
 import hashlib
 import json
@@ -16,7 +17,6 @@ from PIL import Image, ImageDraw, ImageFont
 
 # Same folder as this script (works when run as python3 app/render_daily.py)
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import contextlib
 
 from categories import (  # noqa: E402
     category_label,
@@ -144,7 +144,6 @@ def default_config() -> dict:
             "rotate": 0,
         },
         "battery": {
-            "show_only_when_low": True,
             "low_threshold_percent": 20,
             "warn_percent": 30,
             "warn_days_left": 2,
@@ -417,14 +416,15 @@ def should_shutdown_after_refresh(
     if not want:
         return False
     bcfg = cfg.get("battery") or {}
+    # Skip halt while USB is still charging (wait loop handles Plein then shutdown).
     if (
         bcfg.get("skip_shutdown_while_usb_charging", True)
-        and not bcfg.get("refresh_when_usb_full", True)
         and battery_status
         and battery_display
+        and battery_status.state == "usb"
+        and usb_is_charging(battery_display)
     ):
-        if battery_status.state == "usb" and usb_is_charging(battery_display):
-            return False
+        return False
     return True
 
 

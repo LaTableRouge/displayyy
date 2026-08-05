@@ -3,7 +3,7 @@
 #
 # Usage (on the Pi, from the install root, usually ~/displayyy):
 #   ./scripts/update-from-release.sh              # latest release
-#   ./scripts/update-from-release.sh v0.2.0       # specific tag
+#   ./scripts/update-from-release.sh 0.2.0        # specific tag (or v0.2.0)
 #   DISPLAYYY_REPO=owner/name ./scripts/update-from-release.sh
 #
 # Preserved: config.json, content.json, history.json, image_sequence/
@@ -72,9 +72,9 @@ curl -fsSL -o "${ARCHIVE}" -L "${ASSET_URL}"
 
 echo "Extracting…"
 tar -xzf "${ARCHIVE}" -C "${TMP}"
-# Archive root is displayyy-vX.Y.Z/
-SRC="$(find "${TMP}" -maxdepth 1 -type d -name 'displayyy-v*' | head -n 1)"
-if [[ -z "${SRC}" ]]; then
+# Archive root is displayyy-<tag>/ (e.g. displayyy-v0.2.0 or displayyy-0.2.0)
+SRC="$(find "${TMP}" -maxdepth 1 -type d -name 'displayyy-*' ! -name 'displayyy-*.tar.gz' | head -n 1)"
+if [[ -z "${SRC}" || "${SRC}" == "${TMP}" ]]; then
   echo "Could not find extracted package directory." >&2
   exit 1
 fi

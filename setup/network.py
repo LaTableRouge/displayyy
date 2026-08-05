@@ -218,10 +218,6 @@ def set_system_datetime(when: dt.datetime, *, enable_ntp_after: bool = True) -> 
         run(["timedatectl", "set-ntp", "true"], check=False)
 
 
-def sync_time_from_system() -> None:
-    run(["timedatectl", "set-ntp", "true"], check=False)
-
-
 def set_wifi_radio(enabled: bool) -> tuple[bool, str]:
     """Turn Wi-Fi radio on/off (NetworkManager)."""
     state = "on" if enabled else "off"

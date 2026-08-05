@@ -118,8 +118,6 @@ def _run(
 
 def _schedule_poweroff(minutes: int = 2) -> None:
     """Arm a halt that still runs even if the finish thread hangs."""
-    import subprocess
-
     for cmd in (
         ["/usr/sbin/shutdown", "-h", f"+{minutes}", "displayyy setup complete"],
         ["/sbin/shutdown", "-h", f"+{minutes}", "displayyy setup complete"],
@@ -137,8 +135,6 @@ def _schedule_poweroff(minutes: int = 2) -> None:
 
 
 def _poweroff_now() -> None:
-    import subprocess
-
     print("Powering off now…", flush=True)
     for cmd in (
         ["/usr/sbin/shutdown", "-h", "now", "displayyy setup complete"],

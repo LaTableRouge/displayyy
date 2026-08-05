@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import datetime as dt
 from dataclasses import dataclass
-from typing import Any, Optional
+from typing import Optional
 
 from hat_uart import BatteryStatus
 
@@ -177,21 +177,15 @@ def resolve_battery_display(
     low_pct = int(bcfg.get("low_threshold_percent", 20))
     days_left = estimate_days_left(history, cfg, now=when)
 
-    show = False
+    show = (
+        status.state == "low"
+        or status.percent <= low_pct
+        or status.percent <= warn_pct
+        or (days_left is not None and days_left <= warn_days)
+    )
     label: Optional[str] = None
-
-    if status.state == "low" or status.percent <= low_pct:
-        show = True
-    elif status.percent <= warn_pct:
-        show = True
-    elif days_left is not None and days_left <= warn_days:
-        show = True
-        days_rounded = max(1, int(round(days_left)))
-        label = f"~{days_rounded} j"
-
-    if show and label is None and days_left is not None and days_left <= warn_days:
-        days_rounded = max(1, int(round(days_left)))
-        label = f"~{days_rounded} j"
+    if show and days_left is not None and days_left <= warn_days:
+        label = f"~{max(1, int(round(days_left)))} j"
 
     return BatteryDisplay(show=show, icon="low", label=label, days_left=days_left)
 
