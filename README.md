@@ -9,6 +9,7 @@ Daily media picks on a **Raspberry Pi Zero 2 W** + **Waveshare 7.8″ e-paper** 
 ```text
 displayyy/
   README.md              ← this file (full guide)
+  CONFIG.md              ← config.json options reference
   config.json            ← local (gitignored)
   content.json           ← local
   history.json           ← local
@@ -22,7 +23,7 @@ displayyy/
   docker/                ← pre-commit hook image (laptop)
 ```
 
-Each of `app/`, `setup/`, `hat/`, `systemd/` has a short README. Runtime data stays at the **repo root**.
+Each of `app/`, `setup/`, `hat/`, `systemd/` has a short README. Runtime data stays at the **repo root**. All `config.json` keys: [`CONFIG.md`](CONFIG.md).
 
 ### Dev tooling (laptop)
 
@@ -158,15 +159,19 @@ Pi boots
 
 ### After changing `refresh.at`
 
+With **Pi PWR IN** plugged in, the setup wizard shows the refresh step and **flashes the HAT** on save (patch `Period_Time.c` + OpenOCD).
+
+Without Pi PWR IN (HAT battery/USB only), that wizard step is hidden — wake time stays unchanged. Manual path:
+
 ```bash
 # 1. Pi schedule
 sudo python3 ~/displayyy/systemd/apply_schedule.py --config ~/displayyy/config.json --restart
 
-# 2. HAT wake (patches Period_Time.c, then make + flash)
+# 2. HAT wake — patch + flash (requires Pi PWR IN)
 cd ~/displayyy
 python3 hat/hat_period_time_config.py --config config.json
 cd ~/Power-Management-HAT-B/build && make -j1
-# then openocd flash (Pi PWR IN)
+# then openocd flash
 ```
 
 ---
@@ -395,6 +400,7 @@ sudo cp systemd/displayyy-setup.service systemd/displayyy-setup-button.service \
 sudo systemctl daemon-reload
 sudo systemctl enable --now displayyy-setup-button.service
 sudo systemctl enable displayyy-radios.service
+# Do NOT enable displayyy-setup.service — button starts it on demand only.
 ```
 
 Manual test: `sudo python3 setup/setup_mode.py --manual`
@@ -402,29 +408,11 @@ Full guide: [`setup/README.md`](setup/README.md).
 
 ---
 
-## Config highlights
+## Config
 
-| Key | Meaning |
-|-----|---------|
-| `refresh.every` / `refresh.at` | Schedule (`day` + `00:05` default) |
-| `power.shutdown_after_refresh` | Halt Pi after successful e-paper write |
-| `display.rotate` | `0` or `180` (upside-down mount; also in the setup wizard) |
-| `display.show.*` | Toggle each top-level list key from `content.json` (new keys default on) |
-| `display.labels.*` | Optional e-paper prefixes (`"Album :"`, …); else built-in / humanized |
-| `display.titles.*` | Optional wizard checkbox titles |
-| `battery.warn_percent` | Show low icon when cell ≤ this % (default `30`) |
-| `battery.warn_days_left` | Show icon + `~N j` when forecast ≤ N days (default `2`) |
-| `battery.forecast_enabled` | Track samples in `history.json` and estimate drain |
-| `battery.show_usb_status` | On USB: charging / full icons top-right (default `true`) |
-| `battery.full_percent` | Last cell % considered full (default `95`) |
-| `battery.usb_charge_hours` | USB → **Plein** after this many hours plugged (default `6`) |
-| `battery.skip_shutdown_while_usb_charging` | Stay up while USB + Charge (default `true`) |
-| `battery.refresh_when_usb_full` | Poll → re-render when **Plein**, then shutdown (default `true`) |
-| `battery.usb_poll_minutes` | Poll interval while charging (default `15`) |
-| `battery.usb_charge_wait_hours` | Max wait before shutdown anyway (default `12`) |
-| `battery.uart.voltage_absent_max` | Below this `Vin` → no-battery icon (default `3.0` V) |
-| `battery.show_absent_icon` | Show ⊗ battery when absent (default `true`) |
-| `epaper.vcom` | IT8951 VCOM from FPC sticker |
+See **[`CONFIG.md`](CONFIG.md)** for every `config.json` key (schedule, display, background, battery, layout, epaper, …), plus diagrams for plain vs decorated screens and how options feed into a refresh.
+
+Sample file: [`config.sample.json`](config.sample.json).
 
 ---
 
@@ -479,22 +467,7 @@ cd f:\laragon\www\perso\displayyy
 
 ## On-screen layout
 
-```text
-+-----------------------------------------------------------+
-|                                               [battery?]  |
-|              À découvrir ou à redécouvrir :               |
-|                 <label> : title - creator …               |
-|                 (one line per enabled content.json key)   |
-+-----------------------------------------------------------+
-```
-
-White text plate over the daily background frame. Top-right battery area:
-
-- **On battery:** low icon when ≤ `warn_percent`, or forecast ≤ `warn_days_left` (label `~N j`).
-- **On USB:** charging icon → Pi stays on, polls every `usb_poll_minutes` (max `usb_charge_wait_hours`) → full icon refresh → shutdown.
-- **No cell:** ⊗ when `Vin` &lt; 3 V.
-
-Samples live in `history.json` → `battery.samples`.
+Sketch and battery / background behaviour: [`CONFIG.md`](CONFIG.md) (§ *On-screen layout*, § *battery*, § *background*).
 
 ---
 

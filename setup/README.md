@@ -6,12 +6,15 @@ Short **PWR press** (after HAT patch) → hotspot → phone wizard. Full install
 
 1. Welcome  
 2. **Wi‑Fi** (optional — empty = keep current)  
-3. **Timezone + date/time**  
-4. **Refresh schedule**  
-5. **Contenu + orientation** (`content.json` keys + rotate 0/180)  
+3. **Timezone + date/time** — only if **Pi PWR IN** (HAT `Set_Time` flash)  
+4. **Refresh schedule** — same gate (HAT `Power_On` flash)  
+5. **Contenu + orientation** (+ décor si `image_sequence/` a des images)  
 6. **Phrases d'intro** (min. 1)  
 7. **Wi‑Fi / Bluetooth** on/off  
-8. Save → refresh → soft shutdown  
+8. Save → apply (+ HAT flash when steps 3–4 were shown) → refresh → soft shutdown  
+
+Steps 3–4: auto if HAT output current is low/negative (Pi PWR IN). Battery presence
+is separate (`Vin`). Battery + PWR IN often keeps current high → welcome checkbox.
 
 Enable `displayyy-radios.service` so radio prefs apply at boot.
 

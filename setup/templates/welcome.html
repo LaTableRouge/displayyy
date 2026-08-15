@@ -2,14 +2,34 @@
 {% block content %}
   <h2>Connexion réussie !</h2>
   <p>Vous pouvez personnaliser Displayyy depuis ce téléphone.</p>
-  <p class="muted">Wi‑Fi (facultatif), heure, moment de mise à jour, et ce qui s’affiche à l’écran.</p>
+  <form method="post" class="form" id="step-form">
+    {% if wizard.hat_wake_editable %}
+    <p class="muted">
+      Wi‑Fi (facultatif), date et heure, moment de mise à jour, et ce qui s’affiche à l’écran.
+    </p>
+    {% else %}
+    <p class="muted">
+      Wi‑Fi (facultatif) et ce qui s’affiche à l’écran.
+      La date, l’heure et le moment de mise à jour ne sont proposés que si
+      l’alimentation est branchée sur le port <strong>Pi PWR IN</strong>
+      (sur le Raspberry Pi) — avec une batterie branchée en même temps,
+      l’appareil ne le détecte pas toujours tout seul.
+    </p>
+    <label class="checkbox">
+      <input type="checkbox" name="pwr_in_confirm" />
+      Oui, l’alimentation est bien branchée sur <strong>Pi PWR IN</strong>
+      (je pourrai régler la date et l’heure de mise à jour)
+    </label>
+    {% endif %}
+  </form>
 {% endblock %}
 {% block nav %}
-  <form method="post" class="nav-row">
+  <div class="nav-row">
     <button type="submit"
+            form="step-form"
             name="action"
             value="next"
             class="btn btn-primary btn-round"
             aria-label="Suivant">→</button>
-  </form>
+  </div>
 {% endblock %}

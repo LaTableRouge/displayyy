@@ -39,6 +39,17 @@
                checked{% endif %} />
       Inversé (180°)
     </label>
+    {% if wizard.has_sequence %}
+    <h3 class="subhead">Décor</h3>
+    <p class="muted">Images d’arrière-plan trouvées sur l’appareil (dossier image_sequence).</p>
+    <label class="checkbox">
+      <input type="checkbox"
+             name="background_enabled"
+             {% if wizard.background_enabled %}
+               checked{% endif %} />
+      Afficher la séquence d’images en fond
+    </label>
+    {% endif %}
   </form>
 {% endblock %}
 {% block nav %}

@@ -51,6 +51,12 @@ h2 {
   font-size: 0.9rem;
 }
 
+.muted.warn {
+  color: #8a4b08;
+  border-left: 3px solid #c47a1a;
+  padding-left: 0.75rem;
+}
+
 .intro-list {
   list-style: none;
   padding: 0;

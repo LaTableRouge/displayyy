@@ -11,8 +11,8 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Optional
 
-VIN_RE = re.compile(r"Vin_Voltage\(V\)\s*:\s*([\d.]+)", re.IGNORECASE)
-VOUT_CURRENT_RE = re.compile(r"Vout_Current\(MA\)\s*:\s*([\d.]+)", re.IGNORECASE)
+VIN_RE = re.compile(r"Vin_Voltage\(V\)\s*:\s*(-?[\d.]+)", re.IGNORECASE)
+VOUT_CURRENT_RE = re.compile(r"Vout_Current\(MA\)\s*:\s*(-?[\d.]+)", re.IGNORECASE)
 
 DEFAULT_DEVICES: Sequence[str] = ("/dev/serial0", "/dev/ttyAMA0", "/dev/ttyS0")
 

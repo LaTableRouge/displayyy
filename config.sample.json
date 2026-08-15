@@ -67,7 +67,8 @@
     "text_border": 4
   },
   "background": {
-    "sequence_dir": "image_sequence"
+    "sequence_dir": "image_sequence",
+    "enabled": true
   },
   "refresh": {
     "every": "day",

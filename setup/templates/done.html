@@ -11,9 +11,12 @@
         inchangé
       {% endif %}
     </li>
+    {% if wizard.hat_wake_editable %}
     <li><strong>Fuseau</strong> : {{ wizard.timezone }}</li>
     <li><strong>Date / heure</strong> : {{ time_summary }}</li>
+    {% endif %}
     <li><strong>Connexions</strong> : {{ radio_summary }}</li>
+    {% if wizard.hat_wake_editable %}
     <li>
       <strong>Mise à jour</strong> :
       {% if wizard.refresh_every == 'day' %}
@@ -24,10 +27,28 @@
         chaque minute (test)
       {% endif %}
     </li>
+    {% endif %}
     <li><strong>À l’écran</strong> : {{ content_summary }}</li>
     <li><strong>Orientation</strong> : {{ rotate_summary }}</li>
+    {% if background_summary %}
+    <li><strong>Décor</strong> : {{ background_summary }}</li>
+    {% endif %}
     <li><strong>Phrases d’intro</strong> : {{ intros_summary }}</li>
   </ul>
+  {% if wizard.hat_wake_editable %}
+  <p class="muted">
+    À l’enregistrement, la date, l’heure et l’heure de mise à jour
+    seront enregistrées sur l’appareil.
+  </p>
+  {% else %}
+  <p class="muted warn">
+    Pour changer la date, l’heure ou l’heure de mise à jour de l’écran,
+    branchez l’alimentation sur le port <strong>Pi PWR IN</strong>
+    (sur le Raspberry Pi), puis relancez ce réglage.
+    Si la batterie est aussi branchée, cochez la case sur la première page
+    pour confirmer que le câble est bien sur <strong>Pi PWR IN</strong>.
+  </p>
+  {% endif %}
   <form method="post"
         id="step-form"
         action="{{ url_for('step', name='done') }}">

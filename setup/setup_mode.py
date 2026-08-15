@@ -14,6 +14,7 @@ from pathlib import Path
 SETUP_DIR = Path(__file__).resolve().parent
 REPO_ROOT = SETUP_DIR.parent
 LOCK_FILE = Path("/run/displayyy-setup.lock")
+FINISHING_PATH = Path("/run/displayyy-setup-finishing")
 
 sys.path.insert(0, str(SETUP_DIR))
 os.chdir(SETUP_DIR)
@@ -125,9 +126,17 @@ def cleanup() -> None:
     release_lock()
 
 
+def _restart_daily_unless_finishing() -> None:
+    # Finish thread already refreshed the panel + armed poweroff — don't race it.
+    if FINISHING_PATH.exists():
+        print("Setup finishing — skip restart of displayyy.timer here.", flush=True)
+        return
+    start_refresh_timer(run_now=True)
+
+
 def on_signal(signum, frame) -> None:  # noqa: ARG001
     cleanup()
-    start_refresh_timer(run_now=True)
+    _restart_daily_unless_finishing()
     sys.exit(0)
 
 
@@ -166,7 +175,7 @@ def main() -> int:
         run_server(host="0.0.0.0", port=args.port)
     finally:
         cleanup()
-        start_refresh_timer(run_now=True)
+        _restart_daily_unless_finishing()
 
     return 0
 

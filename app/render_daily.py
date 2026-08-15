@@ -177,6 +177,7 @@ def default_config() -> dict:
         },
         "background": {
             "sequence_dir": "image_sequence",
+            "enabled": True,
         },
         "refresh": {
             "every": "day",
@@ -741,6 +742,20 @@ def list_sequence_frames(sequence_dir: Path) -> list[Path]:
     return sorted(frames, key=frame_key)
 
 
+def resolve_sequence_dir(cfg: dict, config_path: Path) -> Path:
+    """Resolve image_sequence path relative to config.json's directory."""
+    sequence_dir = Path(str(cfg.get("background", {}).get("sequence_dir", "image_sequence")))
+    if sequence_dir.is_absolute():
+        return sequence_dir
+    base = config_path.parent if config_path.is_file() else Path.cwd()
+    return (base / sequence_dir).resolve()
+
+
+def background_sequence_enabled(cfg: dict) -> bool:
+    """User toggle; default on when key is absent."""
+    return bool(cfg.get("background", {}).get("enabled", True))
+
+
 def pick_frame_from_history(
     frames: list[Path], period: str, history: dict
 ) -> Optional[tuple[Path, int]]:
@@ -793,6 +808,8 @@ def build_image(
     height: int,
     background: Optional[Image.Image] = None,
 ) -> Image.Image:
+    """Compose daily picks. With a frame: white plate + border. Plain white: no plate."""
+    plain = background is None
     if background is not None:
         img = background.convert("1")
         if img.size != (width, height):
@@ -809,7 +826,11 @@ def build_image(
     title_size = int(cfg["font"]["title_size"])
     text_size_max = int(cfg["font"]["text_size_max"])
     text_size_min = int(cfg["font"]["text_size_min"])
-    # Plate is narrower so margins stay readable on busy frames.
+    # Same type scale with/without frame — fit_item_lines already uses the width.
+    # Plain mode drops the plate; slightly wider text column (no busy-frame gutters).
+    if plain:
+        margin_x = max(40, int(margin_x * 0.75))
+        text_pad = max(16, int(text_pad * 0.6))
     max_text_width = width - (2 * margin_x) - (2 * text_pad)
 
     intro = choose_intro(cfg, today)
@@ -848,13 +869,14 @@ def build_image(
     plate_x = (width - plate_w) // 2
     plate_y = (height - plate_h) // 2
 
-    # Solid white plate + black border so text never blends into the B/W frame.
-    draw.rectangle(
-        (plate_x, plate_y, plate_x + plate_w, plate_y + plate_h),
-        fill=255,
-        outline=0,
-        width=max(1, text_border),
-    )
+    if not plain:
+        # Solid white plate + black border so text never blends into the B/W frame.
+        draw.rectangle(
+            (plate_x, plate_y, plate_x + plate_w, plate_y + plate_h),
+            fill=255,
+            outline=0,
+            width=max(1, text_border),
+        )
 
     y = plate_y + text_pad
     for i, (font, lines, gap_after) in enumerate(blocks):
@@ -969,19 +991,17 @@ def main() -> int:
     log_daily_console(cfg, today, picked_items)
 
     background = None
-    sequence_dir = Path(str(cfg.get("background", {}).get("sequence_dir", "image_sequence")))
-    if not sequence_dir.is_absolute():
-        # Prefer repo root (config.json's directory), not process cwd — setup mode
-        # runs with WorkingDirectory=.../setup and would miss image_sequence/.
-        base = config_path.parent if config_path.is_file() else Path.cwd()
-        sequence_dir = (base / sequence_dir).resolve()
-    frames = list_sequence_frames(sequence_dir)
+    sequence_dir = resolve_sequence_dir(cfg, config_path)
+    use_sequence = background_sequence_enabled(cfg)
+    frames = list_sequence_frames(sequence_dir) if use_sequence else []
+    if not use_sequence:
+        print(f"Frame: disabled (background.enabled=false)")
     picked_frame = pick_frame_from_history(frames, day_key, history)
     if picked_frame is not None:
         frame_path, day_index = picked_frame
         print(f"Frame: {frame_path.name} ({day_index + 1}/{len(frames)})")
         background = load_background_frame(frame_path, args.width, args.height)
-    else:
+    elif use_sequence:
         print(f"Frame: none (no images in {sequence_dir})")
 
     if args.battery_absent:
