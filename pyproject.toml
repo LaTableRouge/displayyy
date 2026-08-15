@@ -27,7 +27,7 @@ ignore = [
 ]
 
 [tool.ruff.lint.isort]
-known-first-party = ["categories", "hat_uart"]
+known-first-party = ["categories", "hat_uart", "i18n"]
 
 [tool.ruff.format]
 quote-style = "double"

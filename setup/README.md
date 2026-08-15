@@ -1,6 +1,6 @@
 # `setup/` — captive portal wizard
 
-Short **PWR press** (after HAT patch) → hotspot → phone wizard. Full install: root [`README.md`](../README.md) § Setup wizard.
+Short **PWR press** (after HAT patch) → hotspot → phone wizard. Language: **EN / FR** in the header. Full install: root [`README.md`](../README.md) § Setup wizard.
 
 ## Wizard steps
 
@@ -8,8 +8,8 @@ Short **PWR press** (after HAT patch) → hotspot → phone wizard. Full install
 2. **Wi‑Fi** (optional — empty = keep current)  
 3. **Timezone + date/time** — only if **Pi PWR IN** (HAT `Set_Time` flash)  
 4. **Refresh schedule** — same gate (HAT `Power_On` flash)  
-5. **Contenu + orientation** (+ décor si `image_sequence/` a des images)  
-6. **Phrases d'intro** (min. 1)  
+5. **Content + orientation** (+ background if `image_sequence/` has images)  
+6. **Intro lines** (min. 1)  
 7. **Wi‑Fi / Bluetooth** on/off  
 8. Save → apply (+ HAT flash when steps 3–4 were shown) → refresh → soft shutdown  
 

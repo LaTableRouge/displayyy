@@ -1,11 +1,13 @@
 {
-  "intro": "\u00c0 d\u00e9couvrir ou \u00e0 red\u00e9couvrir :",
+  "locale": "en",
+  "intro": "Let's discover or rediscover:",
   "intro_options": [
-    "\u00c0 d\u00e9couvrir ou \u00e0 red\u00e9couvrir :",
-    "Aujourd'hui, je te propose :",
-    "\u00c0 regarder, \u00e0 \u00e9couter, \u00e0 suivre :",
-    "La s\u00e9lection du jour :",
-    "Pour aujourd'hui :"
+    "Let's discover or rediscover:",
+    "Three picks for today:",
+    "Today, I suggest:",
+    "To watch, to listen, to follow:",
+    "Today's selection:",
+    "For today:"
   ],
   "font": {
     "title_size": 70,
@@ -21,16 +23,16 @@
     },
     "rotate": 0,
     "labels": {
-      "albums": "Album :",
-      "tracks": "Musique :",
-      "movies": "Film :",
-      "shows": "S\u00e9rie :"
+      "albums": "Album:",
+      "tracks": "Music:",
+      "movies": "Movie:",
+      "shows": "Show:"
     },
     "titles": {
       "albums": "Albums",
-      "tracks": "Musiques",
-      "movies": "Films",
-      "shows": "S\u00e9ries"
+      "tracks": "Music",
+      "movies": "Movies",
+      "shows": "Shows"
     }
   },
   "battery": {

@@ -5,10 +5,25 @@ from __future__ import annotations
 import datetime as dt
 import json
 import subprocess
+import sys
 from pathlib import Path
 from typing import Any
 
 from network import connect_wifi, set_system_datetime, set_timezone
+
+_APP = Path(__file__).resolve().parents[1] / "app"
+if str(_APP) not in sys.path:
+    sys.path.insert(0, str(_APP))
+
+from i18n import (  # noqa: E402
+    apply_locale_to_display,
+    default_intros,
+    format_clock,
+    locale_from_config,
+    maybe_replace_builtin_intros,
+    normalize_locale,
+    t,
+)
 
 
 def load_config(path: Path) -> dict[str, Any]:
@@ -34,6 +49,7 @@ def merge_wizard_into_config(
     wifi_enabled: bool = True,
     bluetooth_enabled: bool = True,
     intro_options: list | None = None,
+    locale: str | None = None,
 ) -> dict[str, Any]:
     cfg.setdefault("refresh", {})
     cfg["refresh"]["every"] = refresh_every
@@ -52,11 +68,18 @@ def merge_wizard_into_config(
     cfg["setup"]["timezone"] = timezone
     cfg["setup"]["wifi_enabled"] = wifi_enabled
     cfg["setup"]["bluetooth_enabled"] = bluetooth_enabled
+    if locale is not None:
+        loc = normalize_locale(locale)
+        cfg["locale"] = loc
+        apply_locale_to_display(cfg, loc)
     if intro_options is not None:
-        cleaned = [str(x).strip() for x in intro_options if str(x).strip()]
-        if cleaned:
-            cfg["intro_options"] = cleaned
-            cfg["intro"] = cleaned[0]
+        loc = normalize_locale(locale or locale_from_config(cfg))
+        cleaned = maybe_replace_builtin_intros(
+            [str(x).strip() for x in intro_options if str(x).strip()],
+            loc,
+        )
+        cfg["intro_options"] = cleaned
+        cfg["intro"] = cleaned[0]
     return cfg
 
 
@@ -94,46 +117,51 @@ def apply_all(
         show={str(k): bool(v) for k, v in show_map.items()},
         rotate=int(wizard.get("rotate", cfg.get("display", {}).get("rotate", 0)) or 0),
         background_enabled=(
-            bool(wizard["background_enabled"])
-            if "background_enabled" in wizard
-            else None
+            bool(wizard["background_enabled"]) if "background_enabled" in wizard else None
         ),
         wifi_enabled=bool(wizard.get("wifi_enabled", True)),
         bluetooth_enabled=bool(wizard.get("bluetooth_enabled", True)),
         intro_options=wizard.get("intro_options"),
+        locale=wizard.get("locale"),
     )
+    loc = locale_from_config(cfg)
+
+    def tr(key: str, **kwargs: object) -> str:
+        return t(key, loc, **kwargs)
+
     # Safety: never persist an empty content selection (breaks daily refresh).
     show = cfg["display"]["show"]
     if show and not any(show.values()):
         for k in show:
             show[k] = True
-        log.append("Contenu : aucune case cochée → tout réactivé.")
+        log.append(tr("apply.content_reset"))
     if not cfg.get("intro_options"):
-        cfg["intro_options"] = [str(cfg.get("intro", "Pour aujourd'hui :"))]
-        log.append("Phrases d'intro : valeur par défaut restaurée.")
+        cfg["intro_options"] = default_intros(loc)
+        cfg["intro"] = cfg["intro_options"][0]
+        log.append(tr("apply.intros_reset"))
     save_config(config_path, cfg)
-    log.append("Réglages enregistrés.")
-    log.append(f"Orientation : {cfg['display']['rotate']}°")
+    log.append(tr("apply.saved"))
+    log.append(tr("apply.orientation", deg=cfg["display"]["rotate"]))
     bg = cfg.get("background") or {}
     if "enabled" in bg:
-        log.append(
-            f"Décor (séquence d’images) : {'on' if bg.get('enabled') else 'off'}"
-        )
+        log.append(tr("apply.decor", state="on" if bg.get("enabled") else "off"))
     enabled = [k for k, v in show.items() if v]
-    log.append(f"Contenu : {', '.join(enabled) if enabled else '—'}")
+    log.append(tr("apply.content", keys=", ".join(enabled) if enabled else "—"))
     log.append(
-        f"Préférence connexions : Wi‑Fi "
-        f"{'on' if cfg['setup']['wifi_enabled'] else 'off'}, "
-        f"Bluetooth {'on' if cfg['setup']['bluetooth_enabled'] else 'off'}"
+        tr(
+            "apply.radios",
+            wifi="on" if cfg["setup"]["wifi_enabled"] else "off",
+            bluetooth="on" if cfg["setup"]["bluetooth_enabled"] else "off",
+        )
     )
     n = len(cfg.get("intro_options") or [])
-    log.append(f"Phrases d'intro : {n}")
+    log.append(tr("apply.intros", n=n))
     if bool(wizard.get("hat_wake_editable")):
         try:
             set_timezone(wizard["timezone"])
-            log.append(f"Fuseau horaire : {wizard['timezone']}")
+            log.append(tr("apply.timezone", tz=wizard["timezone"]))
         except subprocess.CalledProcessError as exc:
-            log.append(f"Fuseau horaire : échec ({exc})")
+            log.append(tr("apply.timezone_fail", error=exc))
 
         manual_date = str(wizard.get("manual_date") or "").strip()
         manual_time = str(wizard.get("manual_time") or "").strip()
@@ -143,21 +171,19 @@ def apply_all(
                 # Accept HH:MM or HH:MM:SS
                 if len(manual_time) == 5:
                     manual_time = manual_time + ":00"
-                when = dt.datetime.strptime(
-                    f"{manual_date} {manual_time}", "%Y-%m-%d %H:%M:%S"
-                )
+                when = dt.datetime.strptime(f"{manual_date} {manual_time}", "%Y-%m-%d %H:%M:%S")
                 set_system_datetime(when, enable_ntp_after=keep_auto)
-                log.append(f"Horloge réglée : {when.strftime('%d/%m/%Y %H:%M')}")
+                log.append(tr("apply.clock", when=format_clock(when, loc)))
                 if keep_auto:
-                    log.append("Sync Internet activée (quand le réseau sera dispo).")
+                    log.append(tr("apply.ntp"))
             except (ValueError, subprocess.CalledProcessError) as exc:
-                log.append(f"Horloge : échec ({exc})")
+                log.append(tr("apply.clock_fail", error=exc))
 
     wifi_ssid = wizard.get("wifi_ssid", "").strip()
     wifi_password = wizard.get("wifi_password", "")
     if connect_wifi_now and wifi_ssid:
         ok, msg = connect_wifi(wifi_ssid, wifi_password)
-        log.append(f"Wi‑Fi : {msg}" if ok else f"Wi‑Fi : échec ({msg})")
+        log.append(tr("apply.wifi", msg=msg) if ok else tr("apply.wifi_fail", msg=msg))
 
     schedule_script = repo_root / "systemd" / "apply_schedule.py"
     if schedule_script.is_file():
@@ -165,7 +191,7 @@ def apply_all(
             ["python3", str(schedule_script), "--config", str(config_path), "--restart"],
             check=False,
         )
-        log.append("Planning de mise à jour mis à jour.")
+        log.append(tr("apply.schedule"))
 
     hat_script = repo_root / "hat" / "hat_period_time_config.py"
     if not bool(wizard.get("hat_wake_editable")):
@@ -181,30 +207,28 @@ def apply_all(
     )
     if result.returncode != 0:
         print(f"hat_period_time_config: {result.stderr or result.stdout}", flush=True)
-        log.append("Échec patch Period_Time.c — réveil HAT non mis à jour.")
+        log.append(tr("apply.hat_patch_fail"))
         return log
 
-    log.append("Period_Time.c mis à jour.")
+    log.append(tr("apply.hat_patched"))
     if flash_firmware:
-        log.extend(flash_hat_firmware(repo_root))
+        log.extend(flash_hat_firmware(repo_root, locale=loc))
     else:
-        log.append("Flash HAT différé (après rafraîchissement écran).")
+        log.append(tr("apply.flash_deferred"))
     return log
 
 
-def flash_hat_firmware(repo_root: Path) -> list[str]:
+def flash_hat_firmware(repo_root: Path, *, locale: str | None = None) -> list[str]:
     """Build + OpenOCD program HAT (requires Pi PWR IN)."""
+    loc = normalize_locale(locale)
     log: list[str] = []
     build_dir = Path.home() / "Power-Management-HAT-B" / "build"
     elf = build_dir / "Power_Management_HAT.elf"
     if not build_dir.is_dir():
-        log.append(
-            f"Flash HAT impossible : dossier absent ({build_dir}). "
-            "Clonez Power-Management-HAT-B sous ~/"
-        )
+        log.append(t("apply.flash_missing", loc, path=build_dir))
         return log
 
-    log.append("Compilation firmware HAT…")
+    log.append(t("apply.compiling", loc))
     try:
         make = subprocess.run(
             ["make", "-j1"],
@@ -215,17 +239,17 @@ def flash_hat_firmware(repo_root: Path) -> list[str]:
             timeout=900,
         )
     except subprocess.TimeoutExpired:
-        log.append("make : timeout.")
+        log.append(t("apply.make_timeout", loc))
         return log
     if make.returncode != 0:
-        log.append(f"make échoué ({make.returncode}).")
+        log.append(t("apply.make_fail", loc, code=make.returncode))
         print(make.stderr or make.stdout, flush=True)
         return log
     if not elf.is_file():
-        log.append(f"ELF introuvable : {elf}")
+        log.append(t("apply.elf_missing", loc, path=elf))
         return log
 
-    log.append("Flash OpenOCD du HAT…")
+    log.append(t("apply.flashing", loc))
     try:
         flash = subprocess.run(
             [
@@ -244,12 +268,12 @@ def flash_hat_firmware(repo_root: Path) -> list[str]:
             timeout=180,
         )
     except subprocess.TimeoutExpired:
-        log.append("openocd : timeout.")
+        log.append(t("apply.openocd_timeout", loc))
         return log
     out = (flash.stdout or "") + (flash.stderr or "")
     print(out, flush=True)
     if flash.returncode == 0 and "Verified OK" in out:
-        log.append("HAT flashé — réveil matériel aligné sur refresh.at.")
+        log.append(t("apply.flashed", loc))
     else:
-        log.append(f"Flash HAT échoué (code {flash.returncode}).")
+        log.append(t("apply.flash_fail", loc, code=flash.returncode))
     return log

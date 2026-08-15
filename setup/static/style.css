@@ -32,6 +32,29 @@ header h1 {
   color: #555;
 }
 
+.lang-switch {
+  display: flex;
+  justify-content: center;
+  gap: 0.35rem;
+  margin-top: 0.75rem;
+  font-family: system-ui, sans-serif;
+  font-size: 0.75rem;
+  letter-spacing: 0.06em;
+}
+
+.lang-switch__link {
+  color: #888;
+  text-decoration: none;
+  padding: 0.2rem 0.5rem;
+  border: 1px solid transparent;
+  border-radius: 4px;
+}
+
+.lang-switch__link.is-active {
+  color: #1a1a1a;
+  border-color: #ccc;
+}
+
 main {
   flex: 1;
   padding: 0 1.25rem 2rem;

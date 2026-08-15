@@ -16,3 +16,4 @@ __pycache__/
 venv/
 *.egg-info/
 .pre-commit-cache/
+.DS_Store

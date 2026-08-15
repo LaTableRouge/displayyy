@@ -76,6 +76,7 @@ flowchart LR
 |-----|------|-----------------|
 | `intro` | string | Active intro line (often first of `intro_options`) |
 | `intro_options` | string[] | Pool; one chosen per day (wizard can edit) |
+| `locale` | `en` · `fr` | Wizard + default e-paper labels / intro pool (`lang/<locale>.json`) |
 
 ---
 
@@ -97,8 +98,8 @@ Same sizes with or without a background frame. Plain mode only drops the plate a
 |-----|---------|---------|
 | `show.<key>` | `true` for known `content.json` keys | Include that category in the daily pick |
 | `rotate` | `0` | `0` or `180` (wizard) |
-| `labels.<key>` | built-in / humanized | E-paper prefix (`"Album :"`, …) |
-| `titles.<key>` | humanized | Wizard checkbox titles |
+| `labels.<key>` | built-in for `locale` | E-paper prefix; stock values follow `locale`, custom strings are kept |
+| `titles.<key>` | built-in for `locale` | Wizard checkbox titles (same override rule) |
 
 Empty `show` (all off) is rejected on apply — at least one category stays on.
 
@@ -124,7 +125,7 @@ Empty `show` (all off) is rejected on apply — at least one category stays on.
 | `sequence_dir` | `"image_sequence"` | Frame folder (relative to repo / config dir) |
 | `enabled` | `true` | Use frames when the folder has images |
 
-Wizard shows **Décor** only if the folder contains images. Off → same plain layout as a missing folder.
+Wizard shows **Background** only if the folder contains images. Off → same plain layout as a missing folder.
 
 Supported extensions: `.png`, `.jpg`, `.jpeg`, `.bmp`, `.webp`. One frame advanced per refresh period (`history.json` → `sequence`).
 
@@ -158,7 +159,7 @@ Production battery use: set `true`. Dev: keep `false` or stop `displayyy.timer`.
 | Situation | Icon |
 |-----------|------|
 | On battery, level OK | *(nothing)* |
-| On battery, warning | low (+ optional `~N j`) |
+| On battery, warning | low (+ optional `~Nd` / `~N j`) |
 | HAT USB (`Vin` ≥ threshold) | charging → full |
 | No cell (`Vin` &lt; absent max) | absent ⊗ |
 
@@ -168,7 +169,7 @@ Production battery use: set `true`. Dev: keep `false` or stop `displayyy.timer`.
 |-----|---------|---------|
 | `low_threshold_percent` | `20` | UART state `"low"` at or below this % |
 | `warn_percent` | `30` | Show low icon at or below this % |
-| `warn_days_left` | `2` | Show low icon (+ `~N j`) if forecast ≤ N days |
+| `warn_days_left` | `2` | Show low icon (+ days-left label) if forecast ≤ N days |
 | `forecast_enabled` | `true` | Use `history.json` drain samples |
 | `forecast_samples` | `7` | Max recent samples for the slope |
 | `reserve_percent` | `20` | Forecast target floor |

@@ -1,13 +1,13 @@
 {% extends "base.html" %}
 {% block content %}
-  <h2>C’est enregistré</h2>
-  <p><strong>Displayyy applique vos réglages, met à jour l’écran, puis s’éteint.</strong></p>
+  <h2>{{ t("finished.title") }}</h2>
+  <p><strong>{{ t("finished.lead") }}</strong></p>
   <ul class="recap">
-    <li>Extinction prévue dans <strong>2 minutes</strong> au plus (souvent plus tôt)</li>
-    <li>Le réseau Displayyy se ferme</li>
-    <li>L’écran se rafraîchit</li>
-    <li>Le voyant STA peut continuer à clignoter une fois éteint</li>
+    <li>{{ t("finished.halt") | safe }}</li>
+    <li>{{ t("finished.hotspot") }}</li>
+    <li>{{ t("finished.refresh") }}</li>
+    <li>{{ t("finished.sta") }}</li>
   </ul>
-  <p class="muted">Vous pouvez ranger le téléphone. Pour rallumer : appui court sur PWR.</p>
+  <p class="muted">{{ t("finished.hint") }}</p>
 {% endblock %}
 {% block nav %}{% endblock %}

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import datetime as dt
 import json
 import os
@@ -9,11 +10,12 @@ import subprocess
 import sys
 import threading
 import time
+from copy import deepcopy
 from pathlib import Path
 from typing import Any
 
 from apply_settings import apply_all, load_config
-from flask import Flask, redirect, render_template, request, session, url_for
+from flask import Flask, g, redirect, render_template, request, session, url_for
 from network import current_timezone, list_saved_wifi_names, list_timezones
 from power_detect import detect_power_source
 
@@ -26,6 +28,16 @@ FINISHING_PATH = Path("/run/displayyy-setup-finishing")
 
 sys.path.insert(0, str(REPO_ROOT / "app"))
 from categories import category_rows, load_content, wizard_title  # noqa: E402
+from i18n import (  # noqa: E402
+    apply_locale_to_display,
+    default_intros,
+    format_long_date,
+    format_power_detail,
+    locale_from_config,
+    maybe_replace_builtin_intros,
+    normalize_locale,
+    t,
+)
 
 app = Flask(
     __name__,
@@ -35,8 +47,60 @@ app = Flask(
 app.secret_key = os.environ.get("DISPLAYYY_SETUP_SECRET", "displayyy-local-setup-only")
 
 
-def _content_categories(cfg: dict[str, Any] | None = None) -> list[dict[str, str]]:
-    return category_rows(load_content(CONTENT_PATH), cfg)
+@app.context_processor
+def inject_i18n() -> dict[str, Any]:
+    loc = normalize_locale(getattr(g, "locale", None) or session.get("locale"))
+    return {"locale": loc, "t": lambda key, **kwargs: t(key, loc, **kwargs)}
+
+
+def _set_request_locale(loc: str) -> str:
+    loc = normalize_locale(loc)
+    g.locale = loc
+    session["locale"] = loc
+    return loc
+
+
+def _apply_locale(w: dict[str, Any], loc: str) -> dict[str, Any]:
+    loc = normalize_locale(loc)
+    w["intro_options"] = maybe_replace_builtin_intros(w.get("intro_options") or [], loc)
+    w["locale"] = loc
+    w["power_detail"] = format_power_detail(
+        locale=loc,
+        pi_pwr_in=bool(w.get("pi_pwr_in_auto")),
+        battery_present=bool(w.get("battery_present")),
+        vout_current_ma=w.get("vout_current_ma"),
+    )
+    session["locale"] = loc
+    return w
+
+
+def _active_locale(w: dict[str, Any] | None = None) -> str:
+    requested = request.args.get("locale") or request.form.get("locale")
+    if requested:
+        loc = normalize_locale(requested)
+        if w is not None:
+            _apply_locale(w, loc)
+            session["wizard"] = w
+            session.modified = True
+        else:
+            session["locale"] = loc
+        return loc
+    if w and w.get("locale"):
+        return normalize_locale(w["locale"])
+    if session.get("locale"):
+        return normalize_locale(session["locale"])
+    return locale_from_config(load_config(CONFIG_PATH))
+
+
+def _content_categories(
+    cfg: dict[str, Any] | None = None,
+    locale: str | None = None,
+) -> list[dict[str, str]]:
+    data = deepcopy(cfg) if cfg is not None else load_config(CONFIG_PATH)
+    loc = normalize_locale(locale or locale_from_config(data))
+    data["locale"] = loc
+    apply_locale_to_display(data, loc)
+    return category_rows(load_content(CONTENT_PATH), data)
 
 
 def _sequence_available() -> bool:
@@ -60,8 +124,9 @@ def _cfg_defaults() -> dict[str, Any]:
     setup = cfg.get("setup", {})
     now = dt.datetime.now()
     intros = cfg.get("intro_options") or []
+    loc = locale_from_config(cfg)
     if not isinstance(intros, list) or not intros:
-        intros = [str(cfg.get("intro", "Pour aujourd'hui :"))]
+        intros = default_intros(loc)
     categories = _content_categories(cfg)
     show_map = {row["key"]: bool(show.get(row["key"], True)) for row in categories}
     try:
@@ -90,6 +155,9 @@ def _cfg_defaults() -> dict[str, Any]:
         "pi_pwr_in_auto": False,
         "power_detail": "",
         "power_probed": False,
+        "vout_current_ma": None,
+        "battery_present": False,
+        "locale": loc,
     }
 
 
@@ -104,36 +172,46 @@ def _ensure_power_flags(w: dict[str, Any]) -> dict[str, Any]:
     if w.get("power_probed"):
         return w
     src = detect_power_source()
+    loc = normalize_locale(w.get("locale") or session.get("locale"))
     w["pi_pwr_in_auto"] = bool(src.pi_pwr_in)
     w["hat_wake_editable"] = bool(src.pi_pwr_in)
-    w["power_detail"] = src.detail
+    w["vout_current_ma"] = src.vout_current_ma
+    w["battery_present"] = src.battery_present
+    w["power_detail"] = format_power_detail(
+        locale=loc,
+        pi_pwr_in=src.pi_pwr_in,
+        battery_present=src.battery_present,
+        vout_current_ma=src.vout_current_ma,
+    )
     w["power_probed"] = True
-    print(f"Power detect: pi_pwr_in={src.pi_pwr_in} ({src.detail})", flush=True)
+    print(f"Power detect: pi_pwr_in={src.pi_pwr_in} ({w['power_detail']})", flush=True)
     session["wizard"] = w
     session.modified = True
     return w
 
 
-ALL_STEPS = [
-    ("welcome", "Bienvenue"),
-    ("wifi", "Wi-Fi"),
-    ("time", "Heure"),
-    ("refresh", "Mise à jour"),
-    ("display", "Contenu"),
-    ("intros", "Phrases d'intro"),
-    ("radio", "Connexions"),
-    ("done", "Terminé"),
+ALL_STEP_SLUGS = [
+    "welcome",
+    "wifi",
+    "time",
+    "refresh",
+    "display",
+    "intros",
+    "radio",
+    "done",
 ]
 
 
 def wizard_steps(w: dict[str, Any] | None = None) -> list[tuple[str, str]]:
-    """Omit Heure + Mise à jour unless Pi PWR IN (HAT flash / Set_Time possible)."""
+    """Omit Time + Refresh unless Pi PWR IN (HAT flash / Set_Time possible)."""
     if w is None:
         w = _wizard()
     w = _ensure_power_flags(w)
-    if w.get("hat_wake_editable"):
-        return list(ALL_STEPS)
-    return [s for s in ALL_STEPS if s[0] not in ("time", "refresh")]
+    loc = normalize_locale(w.get("locale") or session.get("locale"))
+    slugs = list(ALL_STEP_SLUGS)
+    if not w.get("hat_wake_editable"):
+        slugs = [s for s in slugs if s not in ("time", "refresh")]
+    return [(s, t(f"step.{s}", loc)) for s in slugs]
 
 
 def step_index(name: str, steps: list[tuple[str, str]] | None = None) -> int:
@@ -290,7 +368,7 @@ def _finish_background(wizard: dict[str, Any]) -> None:
             # Avoid button listener treating OpenOCD/UART noise as setup trigger.
             _run(["systemctl", "stop", "displayyy-setup-button.service"], timeout=30)
             try:
-                for line in flash_hat_firmware(REPO_ROOT):
+                for line in flash_hat_firmware(REPO_ROOT, locale=wizard.get("locale")):
                     print(f"flash: {line}", flush=True)
             except Exception as exc:
                 print(f"flash_hat_firmware failed: {exc}", flush=True)
@@ -302,10 +380,8 @@ def _finish_background(wizard: dict[str, Any]) -> None:
         print(f"_finish_background crashed: {exc}", flush=True)
         _poweroff_now()
     finally:
-        try:
+        with contextlib.suppress(OSError):
             FINISHING_PATH.unlink(missing_ok=True)
-        except OSError:
-            pass
 
 
 @app.route("/")
@@ -324,18 +400,23 @@ def captive_probe():
 @app.route("/finished")
 def finished():
     """Confirmation page (GET) — reliable on captive-portal browsers."""
+    loc = _set_request_locale(_active_locale())
     steps = wizard_steps(_wizard())
     return render_template(
         "finished.html",
         step_index=len(steps) - 1,
         step_total=len(steps),
-        title="Terminé",
+        title=t("step.done", loc),
     )
 
 
 @app.route("/step/<name>", methods=["GET", "POST"])
 def step(name: str):
     w = _ensure_power_flags(_wizard())
+    loc = _set_request_locale(_active_locale(w))
+    w["locale"] = loc
+    session["wizard"] = w
+    session.modified = True
     steps = wizard_steps(w)
     allowed = {s[0] for s in steps}
     if name not in allowed:
@@ -371,7 +452,7 @@ def step(name: str):
             w["refresh_every"] = request.form.get("refresh_every", "day")
             w["refresh_at"] = request.form.get("refresh_at", "00:05")
         elif name == "display":
-            categories = _content_categories()
+            categories = _content_categories(locale=w.get("locale"))
             show_map = dict(w.get("show") or {})
             for row in categories:
                 key = row["key"]
@@ -446,27 +527,27 @@ def step(name: str):
             if name == "display" and not any((w.get("show") or {}).values()):
                 return render_template(
                     "display.html",
-                    error="Cochez au moins une catégorie.",
+                    error=t("display.error_none", loc),
                     name=name,
                     title=steps[idx][1],
                     step_index=idx,
                     step_total=len(steps),
                     wizard=w,
-                    categories=_content_categories(),
+                    categories=_content_categories(locale=loc),
                     now=dt.datetime.now().strftime("%H:%M:%S"),
-                    date=dt.datetime.now().strftime("%A %d %B %Y"),
+                    date=format_long_date(dt.datetime.now(), loc),
                 )
             if name == "intros" and not (w.get("intro_options") or []):
                 return render_template(
                     "intros.html",
-                    error="Gardez au moins une phrase d'introduction.",
+                    error=t("intros.error_none", loc),
                     name=name,
                     title=steps[idx][1],
                     step_index=idx,
                     step_total=len(steps),
                     wizard=w,
                     now=dt.datetime.now().strftime("%H:%M:%S"),
-                    date=dt.datetime.now().strftime("%A %d %B %Y"),
+                    date=format_long_date(dt.datetime.now(), loc),
                 )
             return redirect(url_for("step", name=steps[idx + 1][0]))
 
@@ -479,7 +560,7 @@ def step(name: str):
         "now": dt.datetime.now().strftime("%H:%M:%S"),
         "now_hm": dt.datetime.now().strftime("%H:%M:%S"),
         "today": dt.datetime.now().strftime("%Y-%m-%d"),
-        "date": dt.datetime.now().strftime("%A %d %B %Y"),
+        "date": format_long_date(dt.datetime.now(), loc),
         "error": None,
     }
 
@@ -490,7 +571,7 @@ def step(name: str):
         ctx["timezones"] = [z for z in tz_all if z.startswith("Europe/")] or tz_all[:40]
 
     if name == "display":
-        categories = _content_categories()
+        categories = _content_categories(locale=loc)
         show_map = dict(w.get("show") or {})
         for row in categories:
             show_map.setdefault(row["key"], True)
@@ -505,25 +586,33 @@ def step(name: str):
 
     if name == "done":
         show_map = w.get("show") or {}
-        parts = [wizard_title(k) for k, on in show_map.items() if on]
-        ctx["content_summary"] = ", ".join(parts) if parts else "rien de sélectionné"
+        title_cfg = apply_locale_to_display({"locale": loc, "display": {}}, loc)
+        parts = [wizard_title(k, title_cfg) for k, on in show_map.items() if on]
+        ctx["content_summary"] = ", ".join(parts) if parts else t("done.content_none", loc)
         rot = int(w.get("rotate", 0) or 0)
-        ctx["rotate_summary"] = "inversé (180°)" if rot == 180 else "normal (0°)"
+        ctx["rotate_summary"] = t("done.rotate_180" if rot == 180 else "done.rotate_0", loc)
         if w.get("has_sequence"):
-            ctx["background_summary"] = (
-                "oui" if w.get("background_enabled", True) else "non (texte seul)"
+            ctx["background_summary"] = t(
+                "done.decor_yes" if w.get("background_enabled", True) else "done.decor_no",
+                loc,
             )
         else:
             ctx["background_summary"] = None
         md = w.get("manual_date") or ""
         mt = (w.get("manual_time") or "")[:5]
         ctx["time_summary"] = f"{md} {mt}".strip() if md else "—"
-        ctx["radio_summary"] = (
-            f"Wi‑Fi {'on' if w.get('wifi_enabled', True) else 'off'}, "
-            f"Bluetooth {'on' if w.get('bluetooth_enabled', True) else 'off'}"
+        ctx["radio_summary"] = t(
+            "done.radio_summary",
+            loc,
+            wifi="on" if w.get("wifi_enabled", True) else "off",
+            bluetooth="on" if w.get("bluetooth_enabled", True) else "off",
         )
         n_intro = len(w.get("intro_options") or [])
-        ctx["intros_summary"] = f"{n_intro} phrase{'s' if n_intro != 1 else ''}"
+        ctx["intros_summary"] = t(
+            "done.intros_one" if n_intro == 1 else "done.intros_many",
+            loc,
+            n=n_intro,
+        )
 
     return render_template(f"{name}.html", **ctx)
 

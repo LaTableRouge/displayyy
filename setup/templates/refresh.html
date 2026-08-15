@@ -1,27 +1,24 @@
 {% extends "base.html" %}
 {% block content %}
-  <h2>Mise à jour de l’écran</h2>
-  <p>Choisissez quand Displayyy change la sélection affichée.</p>
+  <h2>{{ t("refresh.title") }}</h2>
+  <p>{{ t("refresh.lead") }}</p>
   <form method="post" class="form" id="step-form">
-    <label for="refresh_every">Fréquence</label>
+    <label for="refresh_every">{{ t("refresh.every") }}</label>
     <select id="refresh_every" name="refresh_every">
-      <option value="day"{% if wizard.refresh_every == 'day' %} selected{% endif %}>Une fois par jour</option>
+      <option value="day"{% if wizard.refresh_every == 'day' %} selected{% endif %}>{{ t("refresh.every.day") }}</option>
       <option value="hour"
               {% if wizard.refresh_every == 'hour' %}
-                selected{% endif %}>Toutes les heures</option>
+                selected{% endif %}>{{ t("refresh.every.hour") }}</option>
       <option value="minute"
               {% if wizard.refresh_every == 'minute' %}
-                selected{% endif %}>Chaque minute (test uniquement)</option>
+                selected{% endif %}>{{ t("refresh.every.minute") }}</option>
     </select>
-    <label for="refresh_at">Heure du réveil (si une fois par jour)</label>
+    <label for="refresh_at">{{ t("refresh.at") }}</label>
     <input type="time"
            id="refresh_at"
            name="refresh_at"
            value="{{ wizard.refresh_at }}" />
-    <p class="muted">
-      C’est l’heure à laquelle l’écran se met à jour tout seul.
-      Le réglage sera enregistré à la fin du parcours.
-    </p>
+    <p class="muted">{{ t("refresh.hint") }}</p>
   </form>
 {% endblock %}
 {% block nav %}
@@ -31,12 +28,12 @@
             name="action"
             value="back"
             class="btn btn-round"
-            aria-label="Retour">←</button>
+            aria-label="{{ t('nav.back') }}">←</button>
     <button type="submit"
             form="step-form"
             name="action"
             value="next"
             class="btn btn-primary btn-round"
-            aria-label="Suivant">→</button>
+            aria-label="{{ t('nav.next') }}">→</button>
   </div>
 {% endblock %}

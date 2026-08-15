@@ -1,53 +1,44 @@
 {% extends "base.html" %}
 {% block content %}
-  <h2>Récapitulatif</h2>
-  <p>Vérifiez avant d’enregistrer :</p>
+  <h2>{{ t("done.title") }}</h2>
+  <p>{{ t("done.lead") }}</p>
   <ul class="recap">
     <li>
-      <strong>Wi‑Fi</strong> :
+      <strong>{{ t("done.wifi") }}</strong> :
       {% if wizard.get('wifi_ssid') %}
-        nouveau réseau « {{ wizard.wifi_ssid }} »
+        {{ t("done.wifi_new", ssid=wizard.wifi_ssid) }}
       {% else %}
-        inchangé
+        {{ t("done.wifi_unchanged") }}
       {% endif %}
     </li>
     {% if wizard.hat_wake_editable %}
-    <li><strong>Fuseau</strong> : {{ wizard.timezone }}</li>
-    <li><strong>Date / heure</strong> : {{ time_summary }}</li>
+      <li><strong>{{ t("done.timezone") }}</strong> : {{ wizard.timezone }}</li>
+      <li><strong>{{ t("done.datetime") }}</strong> : {{ time_summary }}</li>
     {% endif %}
-    <li><strong>Connexions</strong> : {{ radio_summary }}</li>
+    <li><strong>{{ t("done.connections") }}</strong> : {{ radio_summary }}</li>
     {% if wizard.hat_wake_editable %}
-    <li>
-      <strong>Mise à jour</strong> :
-      {% if wizard.refresh_every == 'day' %}
-        chaque jour à {{ wizard.refresh_at }}
-      {% elif wizard.refresh_every == 'hour' %}
-        toutes les heures
-      {% else %}
-        chaque minute (test)
-      {% endif %}
-    </li>
+      <li>
+        <strong>{{ t("done.refresh") }}</strong> :
+        {% if wizard.refresh_every == 'day' %}
+          {{ t("done.refresh_day", time=wizard.refresh_at) }}
+        {% elif wizard.refresh_every == 'hour' %}
+          {{ t("done.refresh_hour") }}
+        {% else %}
+          {{ t("done.refresh_minute") }}
+        {% endif %}
+      </li>
     {% endif %}
-    <li><strong>À l’écran</strong> : {{ content_summary }}</li>
-    <li><strong>Orientation</strong> : {{ rotate_summary }}</li>
+    <li><strong>{{ t("done.on_screen") }}</strong> : {{ content_summary }}</li>
+    <li><strong>{{ t("done.orientation") }}</strong> : {{ rotate_summary }}</li>
     {% if background_summary %}
-    <li><strong>Décor</strong> : {{ background_summary }}</li>
+      <li><strong>{{ t("done.decor") }}</strong> : {{ background_summary }}</li>
     {% endif %}
-    <li><strong>Phrases d’intro</strong> : {{ intros_summary }}</li>
+    <li><strong>{{ t("done.intros") }}</strong> : {{ intros_summary }}</li>
   </ul>
   {% if wizard.hat_wake_editable %}
-  <p class="muted">
-    À l’enregistrement, la date, l’heure et l’heure de mise à jour
-    seront enregistrées sur l’appareil.
-  </p>
+    <p class="muted">{{ t("done.hint_editable") }}</p>
   {% else %}
-  <p class="muted warn">
-    Pour changer la date, l’heure ou l’heure de mise à jour de l’écran,
-    branchez l’alimentation sur le port <strong>Pi PWR IN</strong>
-    (sur le Raspberry Pi), puis relancez ce réglage.
-    Si la batterie est aussi branchée, cochez la case sur la première page
-    pour confirmer que le câble est bien sur <strong>Pi PWR IN</strong>.
-  </p>
+    <p class="muted warn">{{ t("done.hint_locked") | safe }}</p>
   {% endif %}
   <form method="post"
         id="step-form"
@@ -55,9 +46,9 @@
     <button type="submit"
             name="action"
             value="finish"
-            class="btn btn-primary btn-wide">Enregistrer et éteindre</button>
+            class="btn btn-primary btn-wide">{{ t("done.save") }}</button>
   </form>
-  <p class="muted">Après enregistrement, l’appareil rafraîchit l’écran puis s’éteint.</p>
+  <p class="muted">{{ t("done.after") }}</p>
 {% endblock %}
 {% block nav %}
   <div class="nav-row">
@@ -66,6 +57,6 @@
             name="action"
             value="back"
             class="btn btn-round"
-            aria-label="Retour">←</button>
+            aria-label="{{ t('nav.back') }}">←</button>
   </div>
 {% endblock %}

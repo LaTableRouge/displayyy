@@ -32,7 +32,6 @@ BATTERY_VIN_MIN_V = 3.0
 @dataclass(frozen=True)
 class PowerSource:
     pi_pwr_in: bool
-    detail: str
     vout_current_ma: float | None = None
     vin_voltage_v: float | None = None
     battery_present: bool = False
@@ -82,7 +81,6 @@ def detect_power_source(*, timeout_seconds: float = 6.0) -> PowerSource:
     if not samples:
         return PowerSource(
             pi_pwr_in=False,
-            detail="Courant illisible — confirmation manuelle possible.",
             vout_current_ma=None,
             vin_voltage_v=vin,
             battery_present=bat,
@@ -93,20 +91,8 @@ def detect_power_source(*, timeout_seconds: float = 6.0) -> PowerSource:
     # Negative = reverse / not supplying Pi from HAT → PWR IN side is feeding.
     pwr_in = abs(ma) < HAT_SUPPLY_CURRENT_MAX_MA or ma < 0.0
 
-    if pwr_in:
-        extra = " (batterie aussi présente)" if bat else ""
-        detail = f"Pi PWR IN détecté{extra} (courant sortie {ma:.0f} mA)."
-    elif bat:
-        detail = (
-            f"Batterie détectée, courant sortie encore élevé ({ma:.0f} mA) — "
-            "Pi PWR IN non certain."
-        )
-    else:
-        detail = f"Alimentation via le module d’alimentation ({ma:.0f} mA)."
-
     return PowerSource(
         pi_pwr_in=pwr_in,
-        detail=detail,
         vout_current_ma=ma,
         vin_voltage_v=vin,
         battery_present=bat,

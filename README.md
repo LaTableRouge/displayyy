@@ -17,6 +17,7 @@ displayyy/
   lists/                 ← local content generators
   app/                   ← e-paper refresh  → app/README.md
   setup/                 ← captive portal wizard → setup/README.md
+  lang/                  ← EN/FR copy (en.json, fr.json)
   hat/                   ← HAT firmware helpers → hat/README.md
   systemd/               ← timer + services → systemd/README.md
   scripts/               ← update-from-release.sh + git-hooks/
@@ -52,7 +53,7 @@ git tag v0.2.0          # or 0.2.0 — both trigger the workflow
 git push origin v0.2.0
 ```
 
-Release assets: `displayyy-<tag>.tar.gz` / `.zip` (`app/`, `setup/`, `hat/`, `systemd/`, samples, `VERSION`, `scripts/update-from-release.sh`).
+Release assets: `displayyy-<tag>.tar.gz` / `.zip` (`app/`, `setup/`, `hat/`, `systemd/`, `lang/`, samples, `VERSION`, `scripts/update-from-release.sh`).
 
 ### Update the Pi
 
@@ -389,7 +390,7 @@ After that, ~6 seconds after Linux halts, Power + screen HAT LEDs should go off 
 
 ### Setup wizard (captive portal)
 
-Short **PWR press** (after `hat/patch_setup_button.py` + flash) → hotspot `Displayyy-XXXX` / password `displayyy1` → phone wizard.
+Short **PWR press** (after `hat/patch_setup_button.py` + flash) → hotspot `Displayyy-XXXX` / password `displayyy1` → phone wizard (EN/FR from the header).
 
 ```bash
 sudo apt install -y python3-flask
