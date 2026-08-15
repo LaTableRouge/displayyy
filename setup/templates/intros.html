@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block content %}
-  <h2>Phrases d’intro</h2>
-  <p>Une de ces phrases est choisie au hasard chaque jour en haut de l’écran.</p>
+  <h2>{{ t("intros.title") }}</h2>
+  <p>{{ t("intros.lead") }}</p>
   {% if error %}
     <p class="muted warn">{{ error }}</p>
   {% endif %}
@@ -14,16 +14,16 @@
                   name="action"
                   value="remove_intro:{{ loop.index0 }}"
                   class="btn btn-small"
-                  {% if wizard.intro_options|length <= 1 %}disabled{% endif %}>Retirer</button>
+                  {% if wizard.intro_options|length <= 1 %}disabled{% endif %}>{{ t("intros.remove") }}</button>
         </li>
       {% endfor %}
     </ul>
-    <label for="new_intro">Ajouter une phrase</label>
+    <label for="new_intro">{{ t("intros.add_label") }}</label>
     <input type="text"
            id="new_intro"
            name="new_intro"
            maxlength="120"
-           placeholder="Ex. La sélection du jour :" />
+           placeholder="{{ t('intros.add_placeholder') }}" />
     <button type="submit"
             name="action"
             value="add_intro"
@@ -32,8 +32,8 @@
                    border-radius:999px;
                    padding:0.75rem;
                    font-size:0.95rem;
-                   font-family:system-ui,sans-serif">Ajouter</button>
-    <p class="muted">Il faut garder au moins une phrase.</p>
+                   font-family:system-ui,sans-serif">{{ t("intros.add") }}</button>
+    <p class="muted">{{ t("intros.hint") }}</p>
   </form>
 {% endblock %}
 {% block nav %}
@@ -43,12 +43,12 @@
             name="action"
             value="back"
             class="btn btn-round"
-            aria-label="Retour">←</button>
+            aria-label="{{ t('nav.back') }}">←</button>
     <button type="submit"
             form="step-form"
             name="action"
             value="next"
             class="btn btn-primary btn-round"
-            aria-label="Suivant">→</button>
+            aria-label="{{ t('nav.next') }}">→</button>
   </div>
 {% endblock %}

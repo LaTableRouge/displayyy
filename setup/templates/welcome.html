@@ -1,15 +1,26 @@
 {% extends "base.html" %}
 {% block content %}
-  <h2>Connexion réussie !</h2>
-  <p>Vous pouvez personnaliser Displayyy depuis ce téléphone.</p>
-  <p class="muted">Wi‑Fi (facultatif), heure, moment de mise à jour, et ce qui s’affiche à l’écran.</p>
+  <h2>{{ t("welcome.title") }}</h2>
+  <p>{{ t("welcome.lead") }}</p>
+  <form method="post" class="form" id="step-form">
+    {% if wizard.hat_wake_editable %}
+      <p class="muted">{{ t("welcome.hint_editable") }}</p>
+    {% else %}
+      <p class="muted">{{ t("welcome.hint_locked") | safe }}</p>
+      <label class="checkbox">
+        <input type="checkbox" name="pwr_in_confirm" />
+        {{ t("welcome.pwr_confirm") | safe }}
+      </label>
+    {% endif %}
+  </form>
 {% endblock %}
 {% block nav %}
-  <form method="post" class="nav-row">
+  <div class="nav-row">
     <button type="submit"
+            form="step-form"
             name="action"
             value="next"
             class="btn btn-primary btn-round"
-            aria-label="Suivant">→</button>
-  </form>
+            aria-label="{{ t('nav.next') }}">→</button>
+  </div>
 {% endblock %}

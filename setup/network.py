@@ -4,8 +4,15 @@ from __future__ import annotations
 
 import datetime as dt
 import subprocess
+import sys
 import time
 from pathlib import Path
+
+_APP = Path(__file__).resolve().parents[1] / "app"
+if str(_APP) not in sys.path:
+    sys.path.insert(0, str(_APP))
+
+from i18n import DEFAULT_LOCALE, locale_from_config, t  # noqa: E402
 
 HOTSPOT_CON_NAME = "Displayyy-Setup"
 DEFAULT_SSID_PREFIX = "Displayyy"
@@ -218,18 +225,20 @@ def set_system_datetime(when: dt.datetime, *, enable_ntp_after: bool = True) -> 
         run(["timedatectl", "set-ntp", "true"], check=False)
 
 
-def set_wifi_radio(enabled: bool) -> tuple[bool, str]:
+def set_wifi_radio(enabled: bool, *, locale: str | None = None) -> tuple[bool, str]:
     """Turn Wi-Fi radio on/off (NetworkManager)."""
+    loc = locale or DEFAULT_LOCALE
     state = "on" if enabled else "off"
     result = run(["nmcli", "radio", "wifi", state], check=False)
     if result.returncode == 0:
-        return True, f"Wi‑Fi radio {state}"
+        return True, t("net.wifi_radio", loc, state=state)
     err = (result.stderr or result.stdout or "unknown").strip()
     return False, err
 
 
-def set_bluetooth(enabled: bool) -> tuple[bool, str]:
+def set_bluetooth(enabled: bool, *, locale: str | None = None) -> tuple[bool, str]:
     """Soft-block / unblock Bluetooth via rfkill."""
+    loc = locale or DEFAULT_LOCALE
     # Prefer rfkill; fall back to bluetoothctl power.
     action = "unblock" if enabled else "block"
     result = run(["rfkill", action, "bluetooth"], check=False)
@@ -238,21 +247,22 @@ def set_bluetooth(enabled: bool) -> tuple[bool, str]:
             run(["bluetoothctl", "power", "on"], check=False)
         else:
             run(["bluetoothctl", "power", "off"], check=False)
-        return True, f"Bluetooth {'on' if enabled else 'off'}"
+        return True, t("net.bluetooth", loc, state="on" if enabled else "off")
     # Some images lack bluetooth hardware — treat as soft success.
     err = (result.stderr or result.stdout or "").strip()
     if "cannot find" in err.lower() or "no bluetooth" in err.lower():
-        return True, "Bluetooth absent (ignoré)"
+        return True, t("net.bluetooth_absent", loc)
     return False, err or "rfkill failed"
 
 
 def apply_radios_from_config(cfg: dict) -> list[str]:
     setup = cfg.get("setup", {})
+    loc = locale_from_config(cfg)
     wifi_on = bool(setup.get("wifi_enabled", True))
     bt_on = bool(setup.get("bluetooth_enabled", True))
     lines: list[str] = []
-    ok, msg = set_wifi_radio(wifi_on)
-    lines.append(msg if ok else f"Wi‑Fi : échec ({msg})")
-    ok, msg = set_bluetooth(bt_on)
-    lines.append(msg if ok else f"Bluetooth : échec ({msg})")
+    ok, msg = set_wifi_radio(wifi_on, locale=loc)
+    lines.append(msg if ok else t("net.wifi_fail", loc, msg=msg))
+    ok, msg = set_bluetooth(bt_on, locale=loc)
+    lines.append(msg if ok else t("net.bluetooth_fail", loc, msg=msg))
     return lines

@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block content %}
-  <h2>Contenu et écran</h2>
-  <p>Cochez les catégories issues de votre bibliothèque (<code>content.json</code>). Au moins une case doit rester cochée.</p>
+  <h2>{{ t("display.title") }}</h2>
+  <p>{{ t("display.lead") | safe }}</p>
   {% if error %}
     <p class="muted warn">{{ error }}</p>
   {% endif %}
@@ -19,17 +19,17 @@
         {% endfor %}
       </div>
     {% else %}
-      <p class="muted warn">Aucune catégorie trouvée dans content.json.</p>
+      <p class="muted warn">{{ t("display.empty") }}</p>
     {% endif %}
-    <h3 class="subhead">Orientation</h3>
-    <p class="muted">Utile si l’écran est monté à l’envers.</p>
+    <h3 class="subhead">{{ t("display.orientation") }}</h3>
+    <p class="muted">{{ t("display.orientation_hint") }}</p>
     <label class="checkbox">
       <input type="radio"
              name="rotate"
              value="0"
              {% if wizard.rotate != 180 %}
                checked{% endif %} />
-      Normal (0°)
+      {{ t("display.rotate_0") }}
     </label>
     <label class="checkbox">
       <input type="radio"
@@ -37,8 +37,19 @@
              value="180"
              {% if wizard.rotate == 180 %}
                checked{% endif %} />
-      Inversé (180°)
+      {{ t("display.rotate_180") }}
     </label>
+    {% if wizard.has_sequence %}
+      <h3 class="subhead">{{ t("display.decor") }}</h3>
+      <p class="muted">{{ t("display.decor_hint") }}</p>
+      <label class="checkbox">
+        <input type="checkbox"
+               name="background_enabled"
+               {% if wizard.background_enabled %}
+                 checked{% endif %} />
+        {{ t("display.decor_enable") }}
+      </label>
+    {% endif %}
   </form>
 {% endblock %}
 {% block nav %}
@@ -48,12 +59,12 @@
             name="action"
             value="back"
             class="btn btn-round"
-            aria-label="Retour">←</button>
+            aria-label="{{ t('nav.back') }}">←</button>
     <button type="submit"
             form="step-form"
             name="action"
             value="next"
             class="btn btn-primary btn-round"
-            aria-label="Suivant">→</button>
+            aria-label="{{ t('nav.next') }}">→</button>
   </div>
 {% endblock %}

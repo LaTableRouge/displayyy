@@ -7,21 +7,7 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
-# Screen line prefix (e-paper). Override via config.display.labels.
-DEFAULT_LABELS: dict[str, str] = {
-    "albums": "Album :",
-    "tracks": "Musique :",
-    "movies": "Film :",
-    "shows": "Série :",
-}
-
-# Wizard checkbox titles. Fallback: humanize the JSON key.
-DEFAULT_WIZARD_TITLES: dict[str, str] = {
-    "albums": "Albums",
-    "tracks": "Musiques",
-    "movies": "Films",
-    "shows": "Séries",
-}
+from i18n import is_builtin_string, locale_from_config, t
 
 
 def load_content(path: Path) -> dict[str, Any]:
@@ -38,26 +24,35 @@ def list_category_keys(data: Mapping[str, Any]) -> list[str]:
 
 
 def category_label(key: str, cfg: Mapping[str, Any] | None = None) -> str:
-    """Prefix shown on the e-paper (e.g. 'Album :')."""
+    """Prefix shown on the e-paper (e.g. 'Album:')."""
+    loc = locale_from_config(cfg)
     labels = {}
     if cfg:
         labels = (cfg.get("display") or {}).get("labels") or {}
     if key in labels:
-        return str(labels[key])
-    if key in DEFAULT_LABELS:
-        return DEFAULT_LABELS[key]
-    return _humanize_key(key) + " :"
+        current = str(labels[key])
+        if not is_builtin_string(f"label.{key}", current):
+            return current
+    catalog = t(f"label.{key}", loc)
+    if catalog != f"label.{key}":
+        return catalog
+    colon = " :" if loc == "fr" else ":"
+    return _humanize_key(key) + colon
 
 
 def wizard_title(key: str, cfg: Mapping[str, Any] | None = None) -> str:
     """Short title for wizard checkboxes / recap."""
+    loc = locale_from_config(cfg)
     titles = {}
     if cfg:
         titles = (cfg.get("display") or {}).get("titles") or {}
     if key in titles:
-        return str(titles[key])
-    if key in DEFAULT_WIZARD_TITLES:
-        return DEFAULT_WIZARD_TITLES[key]
+        current = str(titles[key])
+        if not is_builtin_string(f"title.{key}", current):
+            return current
+    catalog = t(f"title.{key}", loc)
+    if catalog != f"title.{key}":
+        return catalog
     return _humanize_key(key)
 
 
@@ -65,9 +60,6 @@ def _humanize_key(key: str) -> str:
     words = key.replace("-", "_").replace("_", " ").strip()
     if not words:
         return key
-    # Rough singular for French-ish UI: "podcasts" → "Podcast"
-    if words.endswith("s") and len(words) > 1 and not words.endswith("ss"):
-        words = words[:-1]
     return words[:1].upper() + words[1:]
 
 

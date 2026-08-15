@@ -18,11 +18,6 @@ from PIL import Image, ImageDraw, ImageFont
 # Same folder as this script (works when run as python3 app/render_daily.py)
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from categories import (  # noqa: E402
-    category_label,
-    enabled_category_keys,
-    list_category_keys,
-)
 from battery_forecast import (  # noqa: E402
     BatteryDisplay,
     estimate_days_left,
@@ -32,7 +27,14 @@ from battery_forecast import (  # noqa: E402
     usb_is_charging,
     usb_is_full,
 )
+
+from categories import (  # noqa: E402
+    category_label,
+    enabled_category_keys,
+    list_category_keys,
+)
 from hat_uart import BatteryStatus, read_battery_status  # noqa: E402
+from i18n import DEFAULT_LOCALE, default_intros, format_days_left, locale_from_config  # noqa: E402
 
 
 def parse_args() -> argparse.Namespace:
@@ -118,16 +120,11 @@ def save_history(path: Path, data: dict) -> None:
 
 
 def default_config() -> dict:
+    intros = default_intros(DEFAULT_LOCALE)
     return {
-        "intro": "Let's discover or rediscover:",
-        "intro_options": [
-            "Let's discover or rediscover:",
-            "Three picks for today:",
-            "Today, I suggest:",
-            "To watch, to listen, to follow:",
-            "Today's selection:",
-            "For today:",
-        ],
+        "locale": DEFAULT_LOCALE,
+        "intro": intros[0],
+        "intro_options": intros,
         "font": {
             "title_size": 72,
             "text_size_max": 42,
@@ -177,6 +174,7 @@ def default_config() -> dict:
         },
         "background": {
             "sequence_dir": "image_sequence",
+            "enabled": True,
         },
         "refresh": {
             "every": "day",
@@ -382,7 +380,12 @@ def get_battery_status(cfg: Optional[dict] = None) -> BatteryStatus:
         return BatteryStatus("unknown")
 
 
-def format_battery_log(status: BatteryStatus, *, days_left: Optional[float] = None) -> str:
+def format_battery_log(
+    status: BatteryStatus,
+    *,
+    days_left: Optional[float] = None,
+    locale: str = DEFAULT_LOCALE,
+) -> str:
     if status.state == "absent":
         v = status.voltage_v
         base = f"absent (Vin={v:.2f}V)" if v is not None else "absent"
@@ -395,7 +398,7 @@ def format_battery_log(status: BatteryStatus, *, days_left: Optional[float] = No
     if status.percent is not None:
         base = f"{status.percent}% ({status.state})"
         if days_left is not None:
-            base += f", ~{max(1, int(round(days_left)))}j"
+            base += f", {format_days_left(max(1, int(round(days_left))), locale)}"
         return base
     return status.state
 
@@ -417,15 +420,13 @@ def should_shutdown_after_refresh(
         return False
     bcfg = cfg.get("battery") or {}
     # Skip halt while USB is still charging (wait loop handles Plein then shutdown).
-    if (
+    return not (
         bcfg.get("skip_shutdown_while_usb_charging", True)
         and battery_status
         and battery_display
         and battery_status.state == "usb"
         and usb_is_charging(battery_display)
-    ):
-        return False
-    return True
+    )
 
 
 def finalize_image(img: Image.Image, cfg: dict) -> Image.Image:
@@ -628,7 +629,8 @@ def choose_intro(cfg: dict, today: dt.date) -> str:
     options = cfg.get("intro_options") or []
     if isinstance(options, list) and options:
         return str(options[stable_seed_for_day(today) % len(options)])
-    return str(cfg.get("intro", "Pour aujourd'hui :"))
+    fallback = default_intros(locale_from_config(cfg))[0]
+    return str(cfg.get("intro") or fallback)
 
 
 def draw_battery_low_icon(draw: ImageDraw.ImageDraw, x: int, y: int, scale: int = 1) -> None:
@@ -645,7 +647,7 @@ def draw_battery_low_icon(draw: ImageDraw.ImageDraw, x: int, y: int, scale: int 
 
 def draw_battery_full_icon(draw: ImageDraw.ImageDraw, x: int, y: int, scale: int = 1) -> None:
     body = _battery_body_rect(x, y, scale)
-    w, _h = body[2] - body[0], body[3] - body[1]
+    _w, _h = body[2] - body[0], body[3] - body[1]
     draw.rectangle(body, outline=0, width=max(1, scale))
     _draw_battery_tip(draw, body, scale)
     pad = 2 * scale
@@ -741,6 +743,20 @@ def list_sequence_frames(sequence_dir: Path) -> list[Path]:
     return sorted(frames, key=frame_key)
 
 
+def resolve_sequence_dir(cfg: dict, config_path: Path) -> Path:
+    """Resolve image_sequence path relative to config.json's directory."""
+    sequence_dir = Path(str(cfg.get("background", {}).get("sequence_dir", "image_sequence")))
+    if sequence_dir.is_absolute():
+        return sequence_dir
+    base = config_path.parent if config_path.is_file() else Path.cwd()
+    return (base / sequence_dir).resolve()
+
+
+def background_sequence_enabled(cfg: dict) -> bool:
+    """User toggle; default on when key is absent."""
+    return bool(cfg.get("background", {}).get("enabled", True))
+
+
 def pick_frame_from_history(
     frames: list[Path], period: str, history: dict
 ) -> Optional[tuple[Path, int]]:
@@ -793,6 +809,8 @@ def build_image(
     height: int,
     background: Optional[Image.Image] = None,
 ) -> Image.Image:
+    """Compose daily picks. With a frame: white plate + border. Plain white: no plate."""
+    plain = background is None
     if background is not None:
         img = background.convert("1")
         if img.size != (width, height):
@@ -809,7 +827,11 @@ def build_image(
     title_size = int(cfg["font"]["title_size"])
     text_size_max = int(cfg["font"]["text_size_max"])
     text_size_min = int(cfg["font"]["text_size_min"])
-    # Plate is narrower so margins stay readable on busy frames.
+    # Same type scale with/without frame — fit_item_lines already uses the width.
+    # Plain mode drops the plate; slightly wider text column (no busy-frame gutters).
+    if plain:
+        margin_x = max(40, int(margin_x * 0.75))
+        text_pad = max(16, int(text_pad * 0.6))
     max_text_width = width - (2 * margin_x) - (2 * text_pad)
 
     intro = choose_intro(cfg, today)
@@ -848,13 +870,14 @@ def build_image(
     plate_x = (width - plate_w) // 2
     plate_y = (height - plate_h) // 2
 
-    # Solid white plate + black border so text never blends into the B/W frame.
-    draw.rectangle(
-        (plate_x, plate_y, plate_x + plate_w, plate_y + plate_h),
-        fill=255,
-        outline=0,
-        width=max(1, text_border),
-    )
+    if not plain:
+        # Solid white plate + black border so text never blends into the B/W frame.
+        draw.rectangle(
+            (plate_x, plate_y, plate_x + plate_w, plate_y + plate_h),
+            fill=255,
+            outline=0,
+            width=max(1, text_border),
+        )
 
     y = plate_y + text_pad
     for i, (font, lines, gap_after) in enumerate(blocks):
@@ -969,19 +992,17 @@ def main() -> int:
     log_daily_console(cfg, today, picked_items)
 
     background = None
-    sequence_dir = Path(str(cfg.get("background", {}).get("sequence_dir", "image_sequence")))
-    if not sequence_dir.is_absolute():
-        # Prefer repo root (config.json's directory), not process cwd — setup mode
-        # runs with WorkingDirectory=.../setup and would miss image_sequence/.
-        base = config_path.parent if config_path.is_file() else Path.cwd()
-        sequence_dir = (base / sequence_dir).resolve()
-    frames = list_sequence_frames(sequence_dir)
+    sequence_dir = resolve_sequence_dir(cfg, config_path)
+    use_sequence = background_sequence_enabled(cfg)
+    frames = list_sequence_frames(sequence_dir) if use_sequence else []
+    if not use_sequence:
+        print("Frame: disabled (background.enabled=false)")
     picked_frame = pick_frame_from_history(frames, day_key, history)
     if picked_frame is not None:
         frame_path, day_index = picked_frame
         print(f"Frame: {frame_path.name} ({day_index + 1}/{len(frames)})")
         background = load_background_frame(frame_path, args.width, args.height)
-    else:
+    elif use_sequence:
         print(f"Frame: none (no images in {sequence_dir})")
 
     if args.battery_absent:
@@ -1002,7 +1023,8 @@ def main() -> int:
         record_battery_sample(history, when=now, status=battery_status, power=power)
         days_left = estimate_days_left(history, cfg, now=now)
         if battery_status.state != "unknown":
-            print(f"Battery: {format_battery_log(battery_status, days_left=days_left)}")
+            loc = locale_from_config(cfg)
+            print(f"Battery: {format_battery_log(battery_status, days_left=days_left, locale=loc)}")
 
     battery_display = resolve_battery_display(cfg, battery_status, history, now=now)
     if battery_display.show and battery_display.label:

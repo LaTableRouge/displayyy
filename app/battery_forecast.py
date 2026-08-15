@@ -4,9 +4,9 @@ from __future__ import annotations
 
 import datetime as dt
 from dataclasses import dataclass
-from typing import Optional
 
 from hat_uart import BatteryStatus
+from i18n import format_days_left, locale_from_config
 
 
 @dataclass(frozen=True)
@@ -15,15 +15,15 @@ class BatteryDisplay:
 
     show: bool
     icon: str  # absent | low | charging | full
-    label: Optional[str] = None  # e.g. "~2 j" (USB states: icon only)
-    days_left: Optional[float] = None
+    label: str | None = None  # e.g. "~2d" (USB states: icon only)
+    days_left: float | None = None
 
 
 def _battery_cfg(cfg: dict) -> dict:
     return cfg.get("battery") or {}
 
 
-def _parse_sample_at(raw: str) -> Optional[dt.datetime]:
+def _parse_sample_at(raw: str) -> dt.datetime | None:
     for fmt in ("%Y-%m-%dT%H:%M", "%Y-%m-%dT%H:%M:%S", "%Y-%m-%d"):
         try:
             return dt.datetime.strptime(raw, fmt)
@@ -57,7 +57,11 @@ def record_battery_sample(
     if len(samples) > max_samples:
         block["samples"] = samples[-max_samples:]
 
-    if power == "battery" and status.percent is not None and status.state not in ("absent", "unknown"):
+    if (
+        power == "battery"
+        and status.percent is not None
+        and status.state not in ("absent", "unknown")
+    ):
         block["last_cell_percent"] = int(status.percent)
         if status.voltage_v is not None:
             block["last_cell_voltage"] = round(float(status.voltage_v), 3)
@@ -73,8 +77,8 @@ def estimate_days_left(
     history: dict,
     cfg: dict,
     *,
-    now: Optional[dt.datetime] = None,
-) -> Optional[float]:
+    now: dt.datetime | None = None,
+) -> float | None:
     """
     Rough days until reserve_percent from recent on-battery samples.
     Needs at least 2 battery-powered points with decreasing %.
@@ -154,7 +158,7 @@ def resolve_battery_display(
     status: BatteryStatus,
     history: dict,
     *,
-    now: Optional[dt.datetime] = None,
+    now: dt.datetime | None = None,
 ) -> BatteryDisplay:
     """Decide icon + short label for this refresh."""
     when = now or dt.datetime.now()
@@ -183,9 +187,9 @@ def resolve_battery_display(
         or status.percent <= warn_pct
         or (days_left is not None and days_left <= warn_days)
     )
-    label: Optional[str] = None
+    label: str | None = None
     if show and days_left is not None and days_left <= warn_days:
-        label = f"~{max(1, int(round(days_left)))} j"
+        label = format_days_left(max(1, int(round(days_left))), locale_from_config(cfg))
 
     return BatteryDisplay(show=show, icon="low", label=label, days_left=days_left)
 

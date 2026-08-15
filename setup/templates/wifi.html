@@ -1,28 +1,28 @@
 {% extends "base.html" %}
 {% block content %}
-  <h2>Wi‑Fi</h2>
-  <p>Pour changer le réseau de Displayyy, indiquez un Wi‑Fi <strong>2,4&nbsp;GHz</strong>.</p>
-  <p class="muted">Sinon laissez vide et appuyez sur → : le réseau actuel est conservé.</p>
+  <h2>{{ t("wifi.title") }}</h2>
+  <p>{{ t("wifi.lead") | safe }}</p>
+  <p class="muted">{{ t("wifi.hint") }}</p>
   <form method="post" class="form" id="step-form">
-    <label for="wifi_ssid">Nom du réseau</label>
+    <label for="wifi_ssid">{{ t("wifi.ssid") }}</label>
     <input type="text"
            id="wifi_ssid"
            name="wifi_ssid"
            value="{{ wizard.get('wifi_ssid', '') }}"
            list="saved-wifi"
-           placeholder="Laisser vide pour ne pas changer"
+           placeholder="{{ t('wifi.ssid_placeholder') }}"
            autocomplete="off" />
     <datalist id="saved-wifi">
       {% for name in saved_wifi %}
         <option value="{{ name }}">
       {% endfor %}
     </datalist>
-    <label for="wifi_password">Mot de passe</label>
+    <label for="wifi_password">{{ t("wifi.password") }}</label>
     <input type="password"
            id="wifi_password"
            name="wifi_password"
            value=""
-           placeholder="Si le réseau est protégé"
+           placeholder="{{ t('wifi.password_placeholder') }}"
            autocomplete="new-password" />
   </form>
 {% endblock %}
@@ -33,12 +33,12 @@
             name="action"
             value="back"
             class="btn btn-round"
-            aria-label="Retour">←</button>
+            aria-label="{{ t('nav.back') }}">←</button>
     <button type="submit"
             form="step-form"
             name="action"
             value="next"
             class="btn btn-primary btn-round"
-            aria-label="Suivant">→</button>
+            aria-label="{{ t('nav.next') }}">→</button>
   </div>
 {% endblock %}

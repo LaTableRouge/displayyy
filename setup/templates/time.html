@@ -1,22 +1,22 @@
 {% extends "base.html" %}
 {% block content %}
-  <h2>Heure et fuseau</h2>
-  <p>Heure actuelle de l’appareil : <strong>{{ now }}</strong></p>
+  <h2>{{ t("time.title") }}</h2>
+  <p>{{ t("time.device_now") }} <strong>{{ now }}</strong></p>
   <p class="muted">{{ date }}</p>
   <form method="post" class="form" id="step-form">
-    <label for="timezone">Fuseau horaire</label>
+    <label for="timezone">{{ t("time.timezone") }}</label>
     <select id="timezone" name="timezone">
       {% for tz in timezones %}
         <option value="{{ tz }}"{% if tz == wizard.timezone %} selected{% endif %}>{{ tz }}</option>
       {% endfor %}
     </select>
-    <label for="manual_date">Date</label>
+    <label for="manual_date">{{ t("time.date") }}</label>
     <input type="date"
            id="manual_date"
            name="manual_date"
            value="{{ wizard.get('manual_date', today) }}"
            required />
-    <label for="manual_time">Heure</label>
+    <label for="manual_time">{{ t("time.time") }}</label>
     <input type="time"
            id="manual_time"
            name="manual_time"
@@ -30,15 +30,15 @@
                    border-radius:999px;
                    padding:0.75rem;
                    font-size:0.95rem;
-                   font-family:system-ui,sans-serif">Utiliser l’heure de ce téléphone</button>
+                   font-family:system-ui,sans-serif">{{ t("time.use_phone") }}</button>
     <label class="checkbox">
       <input type="checkbox"
              name="keep_auto_sync"
              {% if wizard.get('keep_auto_sync', True) %}
                checked{% endif %} />
-      Resynchroniser automatiquement avec Internet plus tard
+      {{ t("time.keep_sync") }}
     </label>
-    <p class="muted">Corrigez date et heure si besoin (utile sans Internet). Avec la case cochée, l’heure pourra se corriger toute seule une fois en ligne.</p>
+    <p class="muted">{{ t("time.hint") }}</p>
   </form>
   <script>
 (function () {
@@ -65,12 +65,12 @@
             name="action"
             value="back"
             class="btn btn-round"
-            aria-label="Retour">←</button>
+            aria-label="{{ t('nav.back') }}">←</button>
     <button type="submit"
             form="step-form"
             name="action"
             value="next"
             class="btn btn-primary btn-round"
-            aria-label="Suivant">→</button>
+            aria-label="{{ t('nav.next') }}">→</button>
   </div>
 {% endblock %}

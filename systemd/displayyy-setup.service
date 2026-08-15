@@ -11,5 +11,6 @@ ExecStart=/usr/bin/python3 /home/admin/displayyy/setup/setup_mode.py
 StandardOutput=journal
 StandardError=journal
 
-[Install]
-WantedBy=multi-user.target
+# No [Install] section on purpose: start only via button / `systemctl start`.
+# Never `systemctl enable` this — boot would show the Wi‑Fi setup screen again
+# (especially visible when Pi PWR IN keeps the Pi powered through halt).

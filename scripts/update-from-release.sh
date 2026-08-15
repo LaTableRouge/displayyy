@@ -7,7 +7,7 @@
 #   DISPLAYYY_REPO=owner/name ./scripts/update-from-release.sh
 #
 # Preserved: config.json, content.json, history.json, image_sequence/
-# Replaced:  app/, setup/, hat/, systemd/, samples, VERSION, this script
+# Replaced:  app/, setup/, hat/, systemd/, lang/, samples, VERSION, this script
 
 set -euo pipefail
 
@@ -86,7 +86,7 @@ echo "Updating from ${TAG_RESOLVED}…"
 # Backup runtime trees (lightweight)
 BACKUP="${TMP}/backup"
 mkdir -p "${BACKUP}"
-for dir in app setup hat systemd scripts; do
+for dir in app setup hat systemd scripts lang; do
   if [[ -d "${dir}" ]]; then
     cp -a "${dir}" "${BACKUP}/"
   fi
@@ -109,7 +109,7 @@ sync_tree() {
   fi
 }
 
-for dir in app setup hat systemd scripts; do
+for dir in app setup hat systemd scripts lang; do
   if [[ -d "${SRC}/${dir}" ]]; then
     sync_tree "${dir}"
   fi

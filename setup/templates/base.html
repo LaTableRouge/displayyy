@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="fr">
+<html lang="{{ locale }}">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -9,7 +9,17 @@
   <body>
     <header>
       <h1>DISPLAYYY</h1>
-      <p class="tagline">Ta sélection du jour</p>
+      <p class="tagline">{{ t("chrome.tagline") }}</p>
+      <nav class="lang-switch" aria-label="{{ t('lang.label') }}">
+        <a class="lang-switch__link{% if locale == 'en' %}
+                    is-active{% endif %}"
+           href="?locale=en"
+           hreflang="en">EN</a>
+        <a class="lang-switch__link{% if locale == 'fr' %}
+                    is-active{% endif %}"
+           href="?locale=fr"
+           hreflang="fr">FR</a>
+      </nav>
     </header>
     <main>
       {% block content %}{% endblock %}

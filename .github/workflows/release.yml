@@ -33,7 +33,7 @@ jobs:
           mkdir -p "${STAGE}"
 
           # Runtime trees (no docs / tooling)
-          for dir in app setup hat systemd; do
+          for dir in app setup hat systemd lang; do
             rsync -a \
               --exclude 'README.md' \
               --exclude 'README*' \

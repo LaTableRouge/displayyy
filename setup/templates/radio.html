@@ -1,24 +1,24 @@
 {% extends "base.html" %}
 {% block content %}
-  <h2>Connexions</h2>
-  <p>Activez ou coupez le Wi‑Fi et le Bluetooth de l’appareil.</p>
+  <h2>{{ t("radio.title") }}</h2>
+  <p>{{ t("radio.lead") }}</p>
   <form method="post" class="form" id="step-form">
     <label class="checkbox">
       <input type="checkbox"
              name="wifi_enabled"
              {% if wizard.get('wifi_enabled', True) %}
                checked{% endif %} />
-      Wi‑Fi activé
+      {{ t("radio.wifi") }}
     </label>
-    <p class="muted warn">Si vous désactivez le Wi‑Fi, Displayyy ne pourra plus se connecter à Internet ni être joint en SSH sans câble. Le réglage s’applique <strong>après</strong> la fin de l’assistant.</p>
+    <p class="muted warn">{{ t("radio.wifi_warn") | safe }}</p>
     <label class="checkbox">
       <input type="checkbox"
              name="bluetooth_enabled"
              {% if wizard.get('bluetooth_enabled', True) %}
                checked{% endif %} />
-      Bluetooth activé
+      {{ t("radio.bluetooth") }}
     </label>
-    <p class="muted">Couper le Bluetooth peut un peu économiser la batterie. Displayyy ne l’utilise pas pour l’écran.</p>
+    <p class="muted">{{ t("radio.bluetooth_hint") }}</p>
   </form>
 {% endblock %}
 {% block nav %}
@@ -28,12 +28,12 @@
             name="action"
             value="back"
             class="btn btn-round"
-            aria-label="Retour">←</button>
+            aria-label="{{ t('nav.back') }}">←</button>
     <button type="submit"
             form="step-form"
             name="action"
             value="next"
             class="btn btn-primary btn-round"
-            aria-label="Suivant">→</button>
+            aria-label="{{ t('nav.next') }}">→</button>
   </div>
 {% endblock %}
