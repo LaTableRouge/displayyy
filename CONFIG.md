@@ -72,21 +72,21 @@ flowchart LR
 
 ## Top-level
 
-| Key | Type | Default / notes |
-|-----|------|-----------------|
-| `intro` | string | Active intro line (often first of `intro_options`) |
-| `intro_options` | string[] | Pool; one chosen per day (wizard can edit) |
-| `locale` | `en` · `fr` | Wizard + default e-paper labels / intro pool (`lang/<locale>.json`) |
+| Key             | Type        | Default / notes                                                     |
+| --------------- | ----------- | ------------------------------------------------------------------- |
+| `intro`         | string      | Active intro line (often first of `intro_options`)                  |
+| `intro_options` | string[]    | Pool; one chosen per day (wizard can edit)                          |
+| `locale`        | `en` · `fr` | Wizard + default e-paper labels / intro pool (`lang/<locale>.json`) |
 
 ---
 
 ## `font`
 
-| Key | Default | Meaning |
-|-----|---------|---------|
-| `title_size` | `70` | Intro line size |
-| `text_size_max` | `55` | Item lines start here, shrink to fit |
-| `text_size_min` | `35` | Floor for item lines |
+| Key             | Default | Meaning                              |
+| --------------- | ------- | ------------------------------------ |
+| `title_size`    | `70`    | Intro line size                      |
+| `text_size_max` | `55`    | Item lines start here, shrink to fit |
+| `text_size_min` | `35`    | Floor for item lines                 |
 
 Same sizes with or without a background frame. Plain mode only drops the plate and widens margins slightly.
 
@@ -94,12 +94,12 @@ Same sizes with or without a background frame. Plain mode only drops the plate a
 
 ## `display`
 
-| Key | Default | Meaning |
-|-----|---------|---------|
-| `show.<key>` | `true` for known `content.json` keys | Include that category in the daily pick |
-| `rotate` | `0` | `0` or `180` (wizard) |
-| `labels.<key>` | built-in for `locale` | E-paper prefix; stock values follow `locale`, custom strings are kept |
-| `titles.<key>` | built-in for `locale` | Wizard checkbox titles (same override rule) |
+| Key            | Default                              | Meaning                                                               |
+| -------------- | ------------------------------------ | --------------------------------------------------------------------- |
+| `show.<key>`   | `true` for known `content.json` keys | Include that category in the daily pick                               |
+| `rotate`       | `0`                                  | `0` or `180` (wizard)                                                 |
+| `labels.<key>` | built-in for `locale`                | E-paper prefix; stock values follow `locale`, custom strings are kept |
+| `titles.<key>` | built-in for `locale`                | Wizard checkbox titles (same override rule)                           |
 
 Empty `show` (all off) is rejected on apply — at least one category stays on.
 
@@ -107,23 +107,23 @@ Empty `show` (all off) is rejected on apply — at least one category stays on.
 
 ## `layout`
 
-| Key | Default | Meaning |
-|-----|---------|---------|
-| `margin_x` | `80` | Side margin (px) |
-| `intro_gap` | `80` | Space under intro |
-| `item_block_gap` | `26` | Space between items |
-| `item_max_lines` | `2` | Wrap limit per item |
-| `text_pad` | `36` | Padding inside the text plate |
-| `text_border` | `4` | Plate outline width (ignored in plain mode) |
+| Key              | Default | Meaning                                     |
+| ---------------- | ------- | ------------------------------------------- |
+| `margin_x`       | `80`    | Side margin (px)                            |
+| `intro_gap`      | `80`    | Space under intro                           |
+| `item_block_gap` | `26`    | Space between items                         |
+| `item_max_lines` | `2`     | Wrap limit per item                         |
+| `text_pad`       | `36`    | Padding inside the text plate               |
+| `text_border`    | `4`     | Plate outline width (ignored in plain mode) |
 
 ---
 
 ## `background`
 
-| Key | Default | Meaning |
-|-----|---------|---------|
+| Key            | Default            | Meaning                                      |
+| -------------- | ------------------ | -------------------------------------------- |
 | `sequence_dir` | `"image_sequence"` | Frame folder (relative to repo / config dir) |
-| `enabled` | `true` | Use frames when the folder has images |
+| `enabled`      | `true`             | Use frames when the folder has images        |
 
 Wizard shows **Background** only if the folder contains images. Off → same plain layout as a missing folder.
 
@@ -133,19 +133,19 @@ Supported extensions: `.png`, `.jpg`, `.jpeg`, `.bmp`, `.webp`. One frame advanc
 
 ## `refresh`
 
-| Key | Default | Meaning |
-|-----|---------|---------|
-| `every` | `"day"` | `day` · `hour` · `minute` (test only) |
-| `at` | `"00:05"` | Local wake / calendar time when `every` is `day` |
+| Key     | Default   | Meaning                                          |
+| ------- | --------- | ------------------------------------------------ |
+| `every` | `"day"`   | `day` · `hour` · `minute` (test only)            |
+| `at`    | `"00:05"` | Local wake / calendar time when `every` is `day` |
 
-Also drives systemd (`apply_schedule.py`) and HAT `Period_Time` (patch + flash). See README § *Why is refresh.at in three places?*.
+Also drives systemd (`apply_schedule.py`) and HAT `Period_Time` (patch + flash). See README § _Why is refresh.at in three places?_.
 
 ---
 
 ## `power`
 
-| Key | Default | Meaning |
-|-----|---------|---------|
+| Key                      | Default           | Meaning                               |
+| ------------------------ | ----------------- | ------------------------------------- |
 | `shutdown_after_refresh` | `false` in sample | Halt after a successful e-paper write |
 
 Production battery use: set `true`. Dev: keep `false` or stop `displayyy.timer`.
@@ -156,45 +156,45 @@ Production battery use: set `true`. Dev: keep `false` or stop `displayyy.timer`.
 
 ### Icons (when drawn)
 
-| Situation | Icon |
-|-----------|------|
-| On battery, level OK | *(nothing)* |
-| On battery, warning | low (+ optional `~Nd` / `~N j`) |
-| HAT USB (`Vin` ≥ threshold) | charging → full |
-| No cell (`Vin` &lt; absent max) | absent ⊗ |
+| Situation                       | Icon                            |
+| ------------------------------- | ------------------------------- |
+| On battery, level OK            | _(nothing)_                     |
+| On battery, warning             | low (+ optional `~Nd` / `~N j`) |
+| HAT USB (`Vin` ≥ threshold)     | charging → full                 |
+| No cell (`Vin` &lt; absent max) | absent ⊗                        |
 
 ### Keys
 
-| Key | Default | Meaning |
-|-----|---------|---------|
-| `low_threshold_percent` | `20` | UART state `"low"` at or below this % |
-| `warn_percent` | `30` | Show low icon at or below this % |
-| `warn_days_left` | `2` | Show low icon (+ days-left label) if forecast ≤ N days |
-| `forecast_enabled` | `true` | Use `history.json` drain samples |
-| `forecast_samples` | `7` | Max recent samples for the slope |
-| `reserve_percent` | `20` | Forecast target floor |
-| `show_usb_status` | `true` | Charging / full icons on USB |
-| `full_percent` | `95` | Treat last cell % as full |
-| `usb_charge_hours` | `6` | Hours on USB → treat as full |
-| `skip_shutdown_while_usb_charging` | `true` | Do not halt while icon is `charging` |
-| `refresh_when_usb_full` | `true` | Poll until full, refresh once, then halt |
-| `usb_poll_minutes` | `15` | Poll interval while waiting |
-| `usb_charge_wait_hours` | `12` | Max wait, then halt anyway |
-| `show_absent_icon` | `true` | Draw ⊗ when no cell |
+| Key                                | Default | Meaning                                                |
+| ---------------------------------- | ------- | ------------------------------------------------------ |
+| `low_threshold_percent`            | `20`    | UART state `"low"` at or below this %                  |
+| `warn_percent`                     | `30`    | Show low icon at or below this %                       |
+| `warn_days_left`                   | `2`     | Show low icon (+ days-left label) if forecast ≤ N days |
+| `forecast_enabled`                 | `true`  | Use `history.json` drain samples                       |
+| `forecast_samples`                 | `7`     | Max recent samples for the slope                       |
+| `reserve_percent`                  | `20`    | Forecast target floor                                  |
+| `show_usb_status`                  | `true`  | Charging / full icons on USB                           |
+| `full_percent`                     | `95`    | Treat last cell % as full                              |
+| `usb_charge_hours`                 | `6`     | Hours on USB → treat as full                           |
+| `skip_shutdown_while_usb_charging` | `true`  | Do not halt while icon is `charging`                   |
+| `refresh_when_usb_full`            | `true`  | Poll until full, refresh once, then halt               |
+| `usb_poll_minutes`                 | `15`    | Poll interval while waiting                            |
+| `usb_charge_wait_hours`            | `12`    | Max wait, then halt anyway                             |
+| `show_absent_icon`                 | `true`  | Draw ⊗ when no cell                                    |
 
 **USB detection** uses HAT **USB-C** (`Vin`), not Pi PWR IN. Skip-shutdown only applies when state is `usb` **and** icon is still `charging` (not `full`).
 
 ### `battery.uart`
 
-| Key | Default | Meaning |
-|-----|---------|---------|
-| `device` | `/dev/serial0` | UART path |
-| `baud` | `115200` | Baud rate |
-| `timeout_seconds` | `4` | Read timeout |
-| `voltage_min` | `3.3` | 0% map |
-| `voltage_max` | `4.2` | 100% map |
-| `voltage_absent_max` | `3.0` | Below → absent |
-| `usb_voltage_threshold` | `4.5` | At/above → USB |
+| Key                     | Default        | Meaning        |
+| ----------------------- | -------------- | -------------- |
+| `device`                | `/dev/serial0` | UART path      |
+| `baud`                  | `115200`       | Baud rate      |
+| `timeout_seconds`       | `4`            | Read timeout   |
+| `voltage_min`           | `3.3`          | 0% map         |
+| `voltage_max`           | `4.2`          | 100% map       |
+| `voltage_absent_max`    | `3.0`          | Below → absent |
+| `usb_voltage_threshold` | `4.5`          | At/above → USB |
 
 `percent ≈ (Vin − min) / (max − min) × 100` while in the battery band.
 
@@ -202,24 +202,26 @@ Forecast (days left): need ≥ 2 on-battery samples with a **drop** in %; rate =
 
 Samples: `history.json` → `battery.samples`.
 
+During each UART read, `displayyy-setup-button.service` is stopped briefly so it does not lock `/dev/serial0` (otherwise status becomes `unknown` and no battery icon is drawn).
+
 ---
 
 ## `setup`
 
-| Key | Default | Meaning |
-|-----|---------|---------|
-| `timezone` | e.g. `Europe/Paris` | Wizard / timedatectl |
-| `wifi_enabled` | `true` | Preference at boot (`displayyy-radios`) |
-| `bluetooth_enabled` | `true` | Same |
+| Key                 | Default             | Meaning                                 |
+| ------------------- | ------------------- | --------------------------------------- |
+| `timezone`          | e.g. `Europe/Paris` | Wizard / timedatectl                    |
+| `wifi_enabled`      | `true`              | Preference at boot (`displayyy-radios`) |
+| `bluetooth_enabled` | `true`              | Same                                    |
 
 ---
 
 ## `epaper`
 
-| Key | Default | Meaning |
-|-----|---------|---------|
-| `backend` | `"it8951"` | Writer backend |
-| `vcom` | `-1.25` | **Must match FPC sticker** |
+| Key                | Default        | Meaning                         |
+| ------------------ | -------------- | ------------------------------- |
+| `backend`          | `"it8951"`     | Writer backend                  |
+| `vcom`             | `-1.25`        | **Must match FPC sticker**      |
 | `waveshare_module` | `"epd7in8_V2"` | Waveshare module name when used |
 
 ---
