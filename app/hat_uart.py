@@ -15,7 +15,6 @@ import subprocess
 import time
 from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
-from typing import Optional
 
 VIN_RE = re.compile(r"Vin_Voltage\(V\)\s*:\s*(-?[\d.]+)", re.IGNORECASE)
 VOUT_CURRENT_RE = re.compile(r"Vout_Current\(MA\)\s*:\s*(-?[\d.]+)", re.IGNORECASE)
@@ -26,8 +25,8 @@ BUTTON_LISTENER_UNIT = "displayyy-setup-button.service"
 
 @dataclass(frozen=True)
 class HatTelemetry:
-    vin_voltage_v: Optional[float] = None
-    vout_current_ma: Optional[float] = None
+    vin_voltage_v: float | None = None
+    vout_current_ma: float | None = None
 
 
 @dataclass(frozen=True)
@@ -35,9 +34,9 @@ class BatteryStatus:
     """absent = no cell / Vin too low; usb = external power; low/ok = on battery."""
 
     state: str
-    percent: Optional[int] = None
-    voltage_v: Optional[float] = None
-    current_ma: Optional[float] = None
+    percent: int | None = None
+    voltage_v: float | None = None
+    current_ma: float | None = None
 
 
 def pause_button_listener() -> None:
@@ -79,13 +78,13 @@ def voltage_to_percent(
 
 
 def classify_voltage(
-    voltage_v: Optional[float],
+    voltage_v: float | None,
     voltage_min: float = 3.3,
     voltage_max: float = 4.2,
     usb_voltage_threshold: float = 4.5,
     voltage_absent_max: float = 3.0,
     low_threshold_percent: int = 20,
-    current_ma: Optional[float] = None,
+    current_ma: float | None = None,
 ) -> BatteryStatus:
     if voltage_v is None:
         return BatteryStatus("unknown")
@@ -100,7 +99,7 @@ def classify_voltage(
 
 
 def _read_hat_telemetry_unlocked(
-    device: Optional[str] = None,
+    device: str | None = None,
     baud: int = 115200,
     timeout_seconds: float = 4.0,
 ) -> HatTelemetry:
@@ -111,8 +110,8 @@ def _read_hat_telemetry_unlocked(
 
     devices = (device,) if device else DEFAULT_DEVICES
     deadline = time.monotonic() + timeout_seconds
-    vin: Optional[float] = None
-    current_ma: Optional[float] = None
+    vin: float | None = None
+    current_ma: float | None = None
 
     for path in devices:
         if path is None:
@@ -145,7 +144,7 @@ def _read_hat_telemetry_unlocked(
 
 
 def read_hat_telemetry(
-    device: Optional[str] = None,
+    device: str | None = None,
     baud: int = 115200,
     timeout_seconds: float = 4.0,
     *,
@@ -171,7 +170,7 @@ def read_hat_telemetry(
 
 
 def read_battery_status(
-    device: Optional[str] = None,
+    device: str | None = None,
     baud: int = 115200,
     timeout_seconds: float = 4.0,
     voltage_min: float = 3.3,

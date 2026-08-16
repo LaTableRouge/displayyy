@@ -78,8 +78,7 @@ def detect_power_source(*, timeout_seconds: float = 6.0) -> PowerSource:
         detail = f"Pi PWR IN détecté{extra} (courant sortie {ma:.0f} mA)."
     elif bat:
         detail = (
-            f"Batterie détectée, courant sortie encore élevé ({ma:.0f} mA) — "
-            "Pi PWR IN non certain."
+            f"Batterie détectée, courant sortie encore élevé ({ma:.0f} mA) — Pi PWR IN non certain."
         )
     else:
         detail = f"Alimentation via le module d’alimentation ({ma:.0f} mA)."
