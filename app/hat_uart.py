@@ -2,25 +2,31 @@
 
 Button_Ctr / Period_Time firmware prints every ~1.5 s, e.g.:
   Vin_Voltage(V) : 3.85
+
+``displayyy-setup-button.service`` often holds ``/dev/serial0``; readers pause it
+briefly so Vin / Vout lines can be parsed.
 """
+
+from __future__ import annotations
 
 import contextlib
 import re
+import subprocess
 import time
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
-from typing import Optional
 
 VIN_RE = re.compile(r"Vin_Voltage\(V\)\s*:\s*(-?[\d.]+)", re.IGNORECASE)
 VOUT_CURRENT_RE = re.compile(r"Vout_Current\(MA\)\s*:\s*(-?[\d.]+)", re.IGNORECASE)
 
 DEFAULT_DEVICES: Sequence[str] = ("/dev/serial0", "/dev/ttyAMA0", "/dev/ttyS0")
+BUTTON_LISTENER_UNIT = "displayyy-setup-button.service"
 
 
 @dataclass(frozen=True)
 class HatTelemetry:
-    vin_voltage_v: Optional[float] = None
-    vout_current_ma: Optional[float] = None
+    vin_voltage_v: float | None = None
+    vout_current_ma: float | None = None
 
 
 @dataclass(frozen=True)
@@ -28,9 +34,35 @@ class BatteryStatus:
     """absent = no cell / Vin too low; usb = external power; low/ok = on battery."""
 
     state: str
-    percent: Optional[int] = None
-    voltage_v: Optional[float] = None
-    current_ma: Optional[float] = None
+    percent: int | None = None
+    voltage_v: float | None = None
+    current_ma: float | None = None
+
+
+def pause_button_listener() -> None:
+    subprocess.run(
+        ["systemctl", "stop", BUTTON_LISTENER_UNIT],
+        check=False,
+        capture_output=True,
+    )
+
+
+def resume_button_listener() -> None:
+    subprocess.run(
+        ["systemctl", "start", BUTTON_LISTENER_UNIT],
+        check=False,
+        capture_output=True,
+    )
+
+
+@contextlib.contextmanager
+def hat_uart_exclusive() -> Iterator[None]:
+    """Stop the setup-button UART poller for exclusive serial access."""
+    pause_button_listener()
+    try:
+        yield
+    finally:
+        resume_button_listener()
 
 
 def voltage_to_percent(
@@ -46,13 +78,13 @@ def voltage_to_percent(
 
 
 def classify_voltage(
-    voltage_v: Optional[float],
+    voltage_v: float | None,
     voltage_min: float = 3.3,
     voltage_max: float = 4.2,
     usb_voltage_threshold: float = 4.5,
     voltage_absent_max: float = 3.0,
     low_threshold_percent: int = 20,
-    current_ma: Optional[float] = None,
+    current_ma: float | None = None,
 ) -> BatteryStatus:
     if voltage_v is None:
         return BatteryStatus("unknown")
@@ -66,8 +98,8 @@ def classify_voltage(
     return BatteryStatus("ok", percent=pct, voltage_v=voltage_v, current_ma=current_ma)
 
 
-def read_hat_telemetry(
-    device: Optional[str] = None,
+def _read_hat_telemetry_unlocked(
+    device: str | None = None,
     baud: int = 115200,
     timeout_seconds: float = 4.0,
 ) -> HatTelemetry:
@@ -78,8 +110,8 @@ def read_hat_telemetry(
 
     devices = (device,) if device else DEFAULT_DEVICES
     deadline = time.monotonic() + timeout_seconds
-    vin: Optional[float] = None
-    current_ma: Optional[float] = None
+    vin: float | None = None
+    current_ma: float | None = None
 
     for path in devices:
         if path is None:
@@ -111,8 +143,34 @@ def read_hat_telemetry(
     return HatTelemetry(vin_voltage_v=vin, vout_current_ma=current_ma)
 
 
+def read_hat_telemetry(
+    device: str | None = None,
+    baud: int = 115200,
+    timeout_seconds: float = 4.0,
+    *,
+    claim_serial: bool = True,
+) -> HatTelemetry:
+    """Read Vin / Vout from HAT UART.
+
+    ``claim_serial`` (default True) stops ``displayyy-setup-button`` for the
+    duration of the read so the port is free.
+    """
+    if claim_serial:
+        with hat_uart_exclusive():
+            return _read_hat_telemetry_unlocked(
+                device=device,
+                baud=baud,
+                timeout_seconds=timeout_seconds,
+            )
+    return _read_hat_telemetry_unlocked(
+        device=device,
+        baud=baud,
+        timeout_seconds=timeout_seconds,
+    )
+
+
 def read_battery_status(
-    device: Optional[str] = None,
+    device: str | None = None,
     baud: int = 115200,
     timeout_seconds: float = 4.0,
     voltage_min: float = 3.3,
@@ -120,11 +178,14 @@ def read_battery_status(
     usb_voltage_threshold: float = 4.5,
     voltage_absent_max: float = 3.0,
     low_threshold_percent: int = 20,
+    *,
+    claim_serial: bool = True,
 ) -> BatteryStatus:
     telemetry = read_hat_telemetry(
         device=device,
         baud=baud,
         timeout_seconds=timeout_seconds,
+        claim_serial=claim_serial,
     )
     return classify_voltage(
         telemetry.vin_voltage_v,

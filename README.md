@@ -14,7 +14,7 @@ displayyy/
   content.json           ← local
   history.json           ← local
   image_sequence/        ← local background frames
-  lists/                 ← local content generators
+  lists/                 ← local
   app/                   ← e-paper refresh  → app/README.md
   setup/                 ← captive portal wizard → setup/README.md
   lang/                  ← EN/FR copy (en.json, fr.json)
@@ -455,13 +455,6 @@ journalctl -u displayyy.service -n 30 --no-pager
 ```bash
 sudo systemctl stop displayyy.timer
 # set power.shutdown_after_refresh: false in config.json
-```
-
-### Regenerate content (Windows PC)
-
-```powershell
-cd f:\laragon\www\perso\displayyy
-.\lists\generate_content.ps1 -OutputPath content.json
 ```
 
 ---
