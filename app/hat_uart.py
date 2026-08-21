@@ -47,10 +47,8 @@ def uart_pause_requested() -> bool:
 @contextlib.contextmanager
 def hat_uart_exclusive() -> Iterator[None]:
     """Ask the setup-button poller to release the serial port."""
-    try:
+    with contextlib.suppress(OSError):
         UART_PAUSE_FLAG.write_text("1", encoding="utf-8")
-    except OSError:
-        pass
     # Listener poll window ≤ ~2.5 s — wait for it to see the flag and close.
     time.sleep(0.8)
     try:

@@ -24,7 +24,6 @@ from battery_forecast import (  # noqa: E402
     record_battery_sample,
     resolve_battery_display,
     should_wait_for_usb_full,
-    usb_is_charging,
     usb_is_full,
 )
 
@@ -420,15 +419,13 @@ def should_shutdown_after_refresh(
         return False
     bcfg = cfg.get("battery") or {}
     # Stay up while HAT USB is plugged and not yet full (wait loop → full → halt).
-    if (
+    return not (
         bcfg.get("skip_shutdown_while_usb_charging", True)
         and battery_status
         and battery_status.state == "usb"
         and battery_display
         and not usb_is_full(battery_display)
-    ):
-        return False
-    return True
+    )
 
 
 def finalize_image(img: Image.Image, cfg: dict) -> Image.Image:
