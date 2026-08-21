@@ -419,14 +419,16 @@ def should_shutdown_after_refresh(
     if not want:
         return False
     bcfg = cfg.get("battery") or {}
-    # Skip halt while USB is still charging (wait loop handles Plein then shutdown).
-    return not (
+    # Stay up while HAT USB is plugged and not yet full (wait loop → full → halt).
+    if (
         bcfg.get("skip_shutdown_while_usb_charging", True)
         and battery_status
-        and battery_display
         and battery_status.state == "usb"
-        and usb_is_charging(battery_display)
-    )
+        and battery_display
+        and not usb_is_full(battery_display)
+    ):
+        return False
+    return True
 
 
 def finalize_image(img: Image.Image, cfg: dict) -> Image.Image:
@@ -464,6 +466,8 @@ def wait_usb_full_and_refresh(
     Returns final status/display (full, unplugged, or timed out).
     """
     if args.battery_absent or args.battery_percent is not None:
+        return battery_status, battery_display
+    if getattr(args, "no_shutdown_after_refresh", False):
         return battery_status, battery_display
     if not should_wait_for_usb_full(cfg, battery_status, battery_display):
         return battery_status, battery_display
@@ -1025,10 +1029,17 @@ def main() -> int:
         if battery_status.state != "unknown":
             loc = locale_from_config(cfg)
             print(f"Battery: {format_battery_log(battery_status, days_left=days_left, locale=loc)}")
+        else:
+            print(
+                "Battery: unknown (UART busy or no Vin) — "
+                "no low/charge icon; shutdown may still run.",
+                flush=True,
+            )
 
     battery_display = resolve_battery_display(cfg, battery_status, history, now=now)
-    if battery_display.show and battery_display.label:
-        print(f"Battery display: {battery_display.icon} {battery_display.label}")
+    if battery_display.show:
+        extra = f" {battery_display.label}" if battery_display.label else ""
+        print(f"Battery display: {battery_display.icon}{extra}")
 
     img = build_image(
         cfg=cfg,

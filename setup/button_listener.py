@@ -6,10 +6,17 @@ from __future__ import annotations
 import subprocess
 import sys
 import time
+from pathlib import Path
 
 SETUP_TRIGGER = "DISPLAYYY_SETUP"
 DEFAULT_DEVICE = "/dev/serial0"
 DEBOUNCE_SECONDS = 8
+# Must match app/hat_uart.py UART_PAUSE_FLAG
+UART_PAUSE_FLAG = Path("/tmp/displayyy-uart-pause")
+
+
+def uart_paused() -> bool:
+    return UART_PAUSE_FLAG.exists()
 
 
 def poll_serial(device: str, baud: int, window_seconds: float = 2.5) -> bool:
@@ -18,6 +25,8 @@ def poll_serial(device: str, baud: int, window_seconds: float = 2.5) -> bool:
     with serial.Serial(device, baud, timeout=0.5) as ser:
         deadline = time.time() + window_seconds
         while time.time() < deadline:
+            if uart_paused():
+                return False
             raw = ser.readline()
             if not raw:
                 continue
@@ -48,6 +57,9 @@ def main() -> int:
 
     while True:
         try:
+            if uart_paused():
+                time.sleep(0.3)
+                continue
             if poll_serial(args.device, args.baud):
                 now = time.time()
                 if now - last_trigger >= DEBOUNCE_SECONDS:
