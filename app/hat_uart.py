@@ -3,24 +3,25 @@
 Button_Ctr / Period_Time firmware prints every ~1.5 s, e.g.:
   Vin_Voltage(V) : 3.85
 
-``displayyy-setup-button.service`` often holds ``/dev/serial0``; readers pause it
-briefly so Vin / Vout lines can be parsed.
+``displayyy-setup-button.service`` polls the same UART. Readers set a pause flag
+so the listener releases the port (no root / systemctl required).
 """
 
 from __future__ import annotations
 
 import contextlib
 import re
-import subprocess
 import time
 from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
+from pathlib import Path
 
 VIN_RE = re.compile(r"Vin_Voltage\(V\)\s*:\s*(-?[\d.]+)", re.IGNORECASE)
 VOUT_CURRENT_RE = re.compile(r"Vout_Current\(MA\)\s*:\s*(-?[\d.]+)", re.IGNORECASE)
 
 DEFAULT_DEVICES: Sequence[str] = ("/dev/serial0", "/dev/ttyAMA0", "/dev/ttyS0")
-BUTTON_LISTENER_UNIT = "displayyy-setup-button.service"
+# Shared with setup/button_listener.py — writable by user admin, no sudo.
+UART_PAUSE_FLAG = Path("/tmp/displayyy-uart-pause")
 
 
 @dataclass(frozen=True)
@@ -39,30 +40,22 @@ class BatteryStatus:
     current_ma: float | None = None
 
 
-def pause_button_listener() -> None:
-    subprocess.run(
-        ["systemctl", "stop", BUTTON_LISTENER_UNIT],
-        check=False,
-        capture_output=True,
-    )
-
-
-def resume_button_listener() -> None:
-    subprocess.run(
-        ["systemctl", "start", BUTTON_LISTENER_UNIT],
-        check=False,
-        capture_output=True,
-    )
+def uart_pause_requested() -> bool:
+    return UART_PAUSE_FLAG.exists()
 
 
 @contextlib.contextmanager
 def hat_uart_exclusive() -> Iterator[None]:
-    """Stop the setup-button UART poller for exclusive serial access."""
-    pause_button_listener()
+    """Ask the setup-button poller to release the serial port."""
+    with contextlib.suppress(OSError):
+        UART_PAUSE_FLAG.write_text("1", encoding="utf-8")
+    # Listener poll window ≤ ~2.5 s — wait for it to see the flag and close.
+    time.sleep(0.8)
     try:
         yield
     finally:
-        resume_button_listener()
+        with contextlib.suppress(OSError):
+            UART_PAUSE_FLAG.unlink(missing_ok=True)
 
 
 def voltage_to_percent(
@@ -89,7 +82,8 @@ def classify_voltage(
     if voltage_v is None:
         return BatteryStatus("unknown")
     if voltage_v >= usb_voltage_threshold:
-        return BatteryStatus("usb", percent=100, voltage_v=voltage_v, current_ma=current_ma)
+        # USB rail ~5 V — not a cell %. Leave percent unset.
+        return BatteryStatus("usb", percent=None, voltage_v=voltage_v, current_ma=current_ma)
     if voltage_v < voltage_absent_max:
         return BatteryStatus("absent", voltage_v=voltage_v, current_ma=current_ma)
     pct = voltage_to_percent(voltage_v, voltage_min, voltage_max)
@@ -152,16 +146,22 @@ def read_hat_telemetry(
 ) -> HatTelemetry:
     """Read Vin / Vout from HAT UART.
 
-    ``claim_serial`` (default True) stops ``displayyy-setup-button`` for the
-    duration of the read so the port is free.
+    ``claim_serial`` (default True) pauses ``displayyy-setup-button`` via a
+    flag file so the port is free (works as user ``admin``, no sudo).
     """
     if claim_serial:
         with hat_uart_exclusive():
-            return _read_hat_telemetry_unlocked(
-                device=device,
-                baud=baud,
-                timeout_seconds=timeout_seconds,
-            )
+            last = HatTelemetry()
+            for _ in range(4):
+                last = _read_hat_telemetry_unlocked(
+                    device=device,
+                    baud=baud,
+                    timeout_seconds=min(timeout_seconds, 2.0),
+                )
+                if last.vin_voltage_v is not None:
+                    return last
+                time.sleep(0.4)
+            return last
     return _read_hat_telemetry_unlocked(
         device=device,
         baud=baud,

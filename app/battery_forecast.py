@@ -128,27 +128,21 @@ def _usb_display(
     *,
     now: dt.datetime,
 ) -> BatteryDisplay:
+    """USB icon: charging until usb_charge_hours, then full.
+
+    HAT Vin on USB is ~5 V — not a cell %. Never infer full from percent,
+    sample count, or last_cell_percent (those were poisoned by USB Vin).
+    """
     bcfg = _battery_cfg(cfg)
     block = history.get("battery") or {}
-    last_pct = block.get("last_cell_percent")
-    full_pct = int(bcfg.get("full_percent", 95))
     charge_hours = float(bcfg.get("usb_charge_hours", 6))
-
-    if last_pct is not None and int(last_pct) >= full_pct:
-        return BatteryDisplay(show=True, icon="full")
 
     usb_since_raw = block.get("usb_since")
     usb_since = _parse_sample_at(str(usb_since_raw)) if usb_since_raw else None
     if usb_since is not None:
         hours = (now - usb_since).total_seconds() / 3600.0
         if hours >= charge_hours:
-            block["last_cell_percent"] = 100
             return BatteryDisplay(show=True, icon="full")
-
-    usb_samples = [s for s in (block.get("samples") or []) if s.get("power") == "usb"]
-    if len(usb_samples) >= 2:
-        block["last_cell_percent"] = 100
-        return BatteryDisplay(show=True, icon="full")
 
     return BatteryDisplay(show=True, icon="charging")
 
