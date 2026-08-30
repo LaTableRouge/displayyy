@@ -21,8 +21,9 @@ Icons only if UART read of `Vin` succeeds (not `unknown`).
 
 | Condition | Screen |
 | --------- | ------ |
-| % ≤ `warn_percent` (default 30) | low icon |
+| % ≤ `warn_percent` (default 40) | low icon |
 | Forecast days left ≤ `warn_days_left` (default 2) | low icon + `~Nj` / `~Nd` |
+| Drop ≥ `warn_drop_percent_24h` (default 15) between last two samples within `warn_drop_hours` (36 h) | low icon + `~1j` (rapid drain) |
 | % OK and forecast OK | nothing |
 
 ### Plug HAT USB-C to charge
@@ -145,8 +146,11 @@ Production on battery: `true`. Dev: `false` or stop `displayyy.timer`.
 | Key | Default | Meaning |
 | --- | ------- | ------- |
 | `low_threshold_percent` | `20` | UART state `"low"` |
-| `warn_percent` | `30` | Show low icon at/below |
+| `warn_percent` | `40` | Show low icon at/below |
 | `warn_days_left` | `2` | Low icon + days label if forecast ≤ N |
+| `warn_drop_percent_24h` | `15` | Warn if last two samples dropped ≥ N % |
+| `warn_drop_hours` | `36` | Max gap between those samples (daily refresh slack) |
+| `charge_jump_percent` | `10` | % rise → new drain streak (post-charge) |
 | `forecast_enabled` | `true` | Use drain samples |
 | `forecast_samples` | `7` | Max samples for slope |
 | `reserve_percent` | `20` | Forecast floor |
@@ -172,7 +176,7 @@ Production on battery: `true`. Dev: `false` or stop `displayyy.timer`.
 | `usb_voltage_threshold` | `4.5` | At/above → USB |
 
 On battery: `percent ≈ (Vin − min) / (max − min) × 100`.  
-Forecast: ≥ 2 on-battery samples with a % drop; samples in `history.json` → `battery.samples`.
+Forecast: latest **post-charge** streak (split when % jumps up > `charge_jump_percent`); also rapid drop between last two samples. Takes the **shorter** estimate. Samples in `history.json` → `battery.samples`.
 
 ---
 

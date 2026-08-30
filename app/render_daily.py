@@ -141,8 +141,11 @@ def default_config() -> dict:
         },
         "battery": {
             "low_threshold_percent": 20,
-            "warn_percent": 30,
+            "warn_percent": 40,
             "warn_days_left": 2,
+            "warn_drop_percent_24h": 15,
+            "warn_drop_hours": 36,
+            "charge_jump_percent": 10,
             "forecast_enabled": True,
             "forecast_samples": 7,
             "reserve_percent": 20,

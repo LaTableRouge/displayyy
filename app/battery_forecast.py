@@ -73,25 +73,9 @@ def record_battery_sample(
         block.pop("usb_since", None)
 
 
-def estimate_days_left(
-    history: dict,
-    cfg: dict,
-    *,
-    now: dt.datetime | None = None,
-) -> float | None:
-    """
-    Rough days until reserve_percent from recent on-battery samples.
-    Needs at least 2 battery-powered points with decreasing %.
-    """
-    bcfg = _battery_cfg(cfg)
-    if not bcfg.get("forecast_enabled", True):
-        return None
-
-    reserve = int(bcfg.get("reserve_percent", bcfg.get("low_threshold_percent", 20)))
-    max_samples = int(bcfg.get("forecast_samples", 7))
+def _battery_points(history: dict, max_samples: int) -> list[tuple[dt.datetime, int]]:
     block = history.get("battery") or {}
     samples = block.get("samples") or []
-
     points: list[tuple[dt.datetime, int]] = []
     for row in samples[-max_samples:]:
         if row.get("power") != "battery":
@@ -101,25 +85,118 @@ def estimate_days_left(
         if pct is None or at is None:
             continue
         points.append((at, int(pct)))
+    return points
 
-    if len(points) < 2:
+
+def _split_drain_streaks(
+    points: list[tuple[dt.datetime, int]],
+    *,
+    charge_jump_percent: int,
+) -> list[list[tuple[dt.datetime, int]]]:
+    """Split history at USB-charge jumps (sudden % rise)."""
+    if not points:
+        return []
+    streaks: list[list[tuple[dt.datetime, int]]] = [[points[0]]]
+    for i in range(1, len(points)):
+        prev_pct = points[i - 1][1]
+        cur_point = points[i]
+        if cur_point[1] > prev_pct + charge_jump_percent:
+            streaks.append([cur_point])
+        else:
+            streaks[-1].append(cur_point)
+    return streaks
+
+
+def _days_left_from_streak(
+    streak: list[tuple[dt.datetime, int]],
+    *,
+    reserve: int,
+) -> float | None:
+    if len(streak) < 2:
         return None
-
-    first_at, first_pct = points[0]
-    last_at, last_pct = points[-1]
+    first_at, first_pct = streak[0]
+    last_at, last_pct = streak[-1]
     elapsed_days = max((last_at - first_at).total_seconds() / 86400.0, 1 / 24)
     drop = first_pct - last_pct
     if drop <= 0:
         return None
-
     rate = drop / elapsed_days
     if rate <= 0:
         return None
-
     remaining = last_pct - reserve
     if remaining <= 0:
         return 0.0
     return remaining / rate
+
+
+def _days_left_from_rapid_drop(
+    points: list[tuple[dt.datetime, int]],
+    *,
+    reserve: int,
+    drop_percent: int,
+    max_hours: float,
+) -> float | None:
+    """Warn when the last two samples fell sharply (e.g. 53 → 36 in one day)."""
+    if len(points) < 2:
+        return None
+    prev_at, prev_pct = points[-2]
+    last_at, last_pct = points[-1]
+    hours = (last_at - prev_at).total_seconds() / 3600.0
+    if hours <= 0 or hours > max_hours:
+        return None
+    drop = prev_pct - last_pct
+    if drop < drop_percent:
+        return None
+    rate_per_day = drop / (hours / 24.0)
+    if rate_per_day <= 0:
+        return None
+    remaining = last_pct - reserve
+    if remaining <= 0:
+        return 0.0
+    return remaining / rate_per_day
+
+
+def estimate_days_left(
+    history: dict,
+    cfg: dict,
+    *,
+    now: dt.datetime | None = None,
+) -> float | None:
+    """
+    Days until reserve_percent from recent on-battery drain.
+
+    Uses the latest post-charge streak only (ignores pre-charge samples that
+    dilute the slope). Also considers a sharp drop between the last two samples.
+    Returns the shorter (more pessimistic) estimate.
+    """
+    del now  # reserved for future time-aware logic
+    bcfg = _battery_cfg(cfg)
+    if not bcfg.get("forecast_enabled", True):
+        return None
+
+    reserve = int(bcfg.get("reserve_percent", bcfg.get("low_threshold_percent", 20)))
+    max_samples = int(bcfg.get("forecast_samples", 7))
+    charge_jump = int(bcfg.get("charge_jump_percent", 10))
+    drop_pct = int(bcfg.get("warn_drop_percent_24h", 15))
+    drop_hours = float(bcfg.get("warn_drop_hours", 36))
+
+    points = _battery_points(history, max_samples)
+    if len(points) < 2:
+        return None
+
+    streaks = _split_drain_streaks(points, charge_jump_percent=charge_jump)
+    streak_estimate = _days_left_from_streak(streaks[-1], reserve=reserve)
+    rapid_estimate = _days_left_from_rapid_drop(
+        points,
+        reserve=reserve,
+        drop_percent=drop_pct,
+        max_hours=drop_hours,
+    )
+
+    estimates = [e for e in (streak_estimate, rapid_estimate) if e is not None]
+    if not estimates:
+        return None
+    return min(estimates)
 
 
 def _usb_display(
@@ -170,7 +247,7 @@ def resolve_battery_display(
     if power != "battery" or status.percent is None:
         return BatteryDisplay(show=False, icon="low")
 
-    warn_pct = int(bcfg.get("warn_percent", 30))
+    warn_pct = int(bcfg.get("warn_percent", 40))
     warn_days = float(bcfg.get("warn_days_left", 2))
     low_pct = int(bcfg.get("low_threshold_percent", 20))
     days_left = estimate_days_left(history, cfg, now=when)
