@@ -80,6 +80,8 @@ If reads stay `unknown` → no battery/charge icons. After deploying `app/hat_ua
 | `text_size_max` | `55` | Item lines start here |
 | `text_size_min` | `35` | Floor |
 
+Wizard presets (Content step): **small** 56/42/28 · **normal** 70/55/35 · **large** 84/66/42.
+
 ---
 
 ## `display`
@@ -137,7 +139,8 @@ Also: systemd (`apply_schedule.py`) + HAT `Period_Time`. See README.
 | --- | ------- | ------- |
 | `shutdown_after_refresh` | `false` in sample | Halt after successful e-paper write |
 
-Production on battery: `true`. Dev: `false` or stop `displayyy.timer`.
+Production on battery: `true`. Dev: `false` or stop `displayyy.timer`.  
+Also settable in the wizard (**Power** step).
 
 ---
 
@@ -146,7 +149,7 @@ Production on battery: `true`. Dev: `false` or stop `displayyy.timer`.
 | Key | Default | Meaning |
 | --- | ------- | ------- |
 | `low_threshold_percent` | `20` | UART state `"low"` |
-| `warn_percent` | `40` | Show low icon at/below |
+| `warn_percent` | `40` | Show low icon at/below (wizard: 30 / 40 / 50) |
 | `warn_days_left` | `2` | Low icon + days label if forecast ≤ N |
 | `warn_drop_percent_24h` | `15` | Warn if last two samples dropped ≥ N % |
 | `warn_drop_hours` | `36` | Max gap between those samples (daily refresh slack) |

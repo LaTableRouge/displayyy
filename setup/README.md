@@ -8,10 +8,11 @@ Short **PWR press** (after HAT patch) → hotspot → phone wizard. Language: **
 2. **Wi‑Fi** (optional — empty = keep current)  
 3. **Timezone + date/time** — only if **Pi PWR IN** (HAT `Set_Time` flash)  
 4. **Refresh schedule** — same gate (HAT `Power_On` flash)  
-5. **Content + orientation** (+ background if `image_sequence/` has images)  
+5. **Content + orientation** (+ background if frames exist) + **font preset** (S/M/L)  
 6. **Intro lines** (min. 1)  
 7. **Wi‑Fi / Bluetooth** on/off  
-8. Save → apply (+ HAT flash when steps 3–4 were shown) → refresh → soft shutdown  
+8. **Power** — shut down after refresh + low-battery warn threshold (30/40/50 %)  
+9. Save → apply (+ HAT flash when steps 3–4 were shown) → refresh → soft shutdown  
 
 Steps 3–4: auto if HAT output current is low/negative (Pi PWR IN). Battery presence
 is separate (`Vin`). Battery + PWR IN often keeps current high → welcome checkbox.

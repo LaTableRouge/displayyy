@@ -14,7 +14,13 @@ from copy import deepcopy
 from pathlib import Path
 from typing import Any
 
-from apply_settings import apply_all, load_config
+from apply_settings import (
+    FONT_PRESET_IDS,
+    WARN_PERCENT_CHOICES,
+    apply_all,
+    detect_font_preset,
+    load_config,
+)
 from flask import Flask, g, redirect, render_template, request, session, url_for
 from network import current_timezone, list_saved_wifi_names, list_timezones
 from power_detect import detect_power_source
@@ -137,6 +143,14 @@ def _cfg_defaults() -> dict[str, Any]:
         rotate = 0
     background = cfg.get("background") or {}
     has_sequence = _sequence_available()
+    power = cfg.get("power") or {}
+    battery = cfg.get("battery") or {}
+    try:
+        warn_pct = int(battery.get("warn_percent", 40))
+    except (TypeError, ValueError):
+        warn_pct = 40
+    if warn_pct not in WARN_PERCENT_CHOICES:
+        warn_pct = 40
     return {
         "timezone": setup.get("timezone") or current_timezone(),
         "manual_date": now.strftime("%Y-%m-%d"),
@@ -151,6 +165,9 @@ def _cfg_defaults() -> dict[str, Any]:
         "rotate": rotate,
         "has_sequence": has_sequence,
         "background_enabled": bool(background.get("enabled", True)) if has_sequence else False,
+        "font_preset": detect_font_preset(cfg),
+        "shutdown_after_refresh": bool(power.get("shutdown_after_refresh", False)),
+        "warn_percent": warn_pct,
         "hat_wake_editable": False,
         "pi_pwr_in_auto": False,
         "power_detail": "",
@@ -164,7 +181,19 @@ def _cfg_defaults() -> dict[str, Any]:
 def _wizard() -> dict[str, Any]:
     if "wizard" not in session:
         session["wizard"] = _cfg_defaults()
-    return session["wizard"]
+    w = session["wizard"]
+    # Backfill keys added after older wizard sessions started.
+    w.setdefault("font_preset", "normal")
+    if w.get("font_preset") not in FONT_PRESET_IDS:
+        w["font_preset"] = "normal"
+    w.setdefault("shutdown_after_refresh", False)
+    try:
+        warn_pct = int(w.get("warn_percent", 40))
+    except (TypeError, ValueError):
+        warn_pct = 40
+    w["warn_percent"] = warn_pct if warn_pct in WARN_PERCENT_CHOICES else 40
+    session["wizard"] = w
+    return w
 
 
 def _ensure_power_flags(w: dict[str, Any]) -> dict[str, Any]:
@@ -198,6 +227,7 @@ ALL_STEP_SLUGS = [
     "display",
     "intros",
     "radio",
+    "power",
     "done",
 ]
 
@@ -467,6 +497,8 @@ def step(name: str):
                 w["background_enabled"] = request.form.get("background_enabled") == "on"
             else:
                 w["background_enabled"] = False
+            preset = str(request.form.get("font_preset") or w.get("font_preset") or "normal")
+            w["font_preset"] = preset if preset in FONT_PRESET_IDS else "normal"
         elif name == "intros":
             opts = list(w.get("intro_options") or [])
             action = request.form.get("action", "")
@@ -485,6 +517,13 @@ def step(name: str):
         elif name == "radio":
             w["wifi_enabled"] = request.form.get("wifi_enabled") == "on"
             w["bluetooth_enabled"] = request.form.get("bluetooth_enabled") == "on"
+        elif name == "power":
+            w["shutdown_after_refresh"] = request.form.get("shutdown_after_refresh") == "on"
+            try:
+                warn_pct = int(request.form.get("warn_percent", w.get("warn_percent", 40)))
+            except (TypeError, ValueError):
+                warn_pct = 40
+            w["warn_percent"] = warn_pct if warn_pct in WARN_PERCENT_CHOICES else 40
         elif name == "done" and request.form.get("action") == "finish":
             if w.get("wifi_skip"):
                 w["wifi_ssid"] = ""
@@ -613,6 +652,21 @@ def step(name: str):
             loc,
             n=n_intro,
         )
+        preset = str(w.get("font_preset") or "normal")
+        if preset not in FONT_PRESET_IDS:
+            preset = "normal"
+        ctx["font_summary"] = t(f"done.font_{preset}", loc)
+        ctx["shutdown_summary"] = t(
+            "done.shutdown_yes" if w.get("shutdown_after_refresh") else "done.shutdown_no",
+            loc,
+        )
+        try:
+            warn_pct = int(w.get("warn_percent", 40))
+        except (TypeError, ValueError):
+            warn_pct = 40
+        if warn_pct not in WARN_PERCENT_CHOICES:
+            warn_pct = 40
+        ctx["warn_summary"] = t("done.warn_percent", loc, pct=warn_pct)
 
     return render_template(f"{name}.html", **ctx)
 

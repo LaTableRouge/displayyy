@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% block content %}
+  <h2>{{ t("power.title") }}</h2>
+  <p>{{ t("power.lead") }}</p>
+  <form method="post" class="form" id="step-form">
+    <h3 class="subhead">{{ t("power.shutdown") }}</h3>
+    <p class="muted">{{ t("power.shutdown_hint") }}</p>
+    <label class="checkbox">
+      <input type="checkbox"
+             name="shutdown_after_refresh"
+             {% if wizard.shutdown_after_refresh %}
+               checked{% endif %} />
+      {{ t("power.shutdown_enable") }}
+    </label>
+    <h3 class="subhead">{{ t("power.warn") }}</h3>
+    <p class="muted">{{ t("power.warn_hint") }}</p>
+    <label class="checkbox">
+      <input type="radio"
+             name="warn_percent"
+             value="30"
+             {% if wizard.warn_percent == 30 %}
+               checked{% endif %} />
+      {{ t("power.warn_30") }}
+    </label>
+    <label class="checkbox">
+      <input type="radio"
+             name="warn_percent"
+             value="40"
+             {% if wizard.warn_percent == 40 %}
+               checked{% endif %} />
+      {{ t("power.warn_40") }}
+    </label>
+    <label class="checkbox">
+      <input type="radio"
+             name="warn_percent"
+             value="50"
+             {% if wizard.warn_percent == 50 %}
+               checked{% endif %} />
+      {{ t("power.warn_50") }}
+    </label>
+  </form>
+{% endblock %}
+{% block nav %}
+  <div class="nav-row">
+    <button type="submit"
+            form="step-form"
+            name="action"
+            value="back"
+            class="btn btn-round"
+            aria-label="{{ t('nav.back') }}">←</button>
+    <button type="submit"
+            form="step-form"
+            name="action"
+            value="next"
+            class="btn btn-primary btn-round"
+            aria-label="{{ t('nav.next') }}">→</button>
+  </div>
+{% endblock %}

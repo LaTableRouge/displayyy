@@ -26,6 +26,15 @@ from i18n import (  # noqa: E402
 )
 
 
+FONT_PRESETS: dict[str, dict[str, int]] = {
+    "small": {"title_size": 56, "text_size_max": 42, "text_size_min": 28},
+    "normal": {"title_size": 70, "text_size_max": 55, "text_size_min": 35},
+    "large": {"title_size": 84, "text_size_max": 66, "text_size_min": 42},
+}
+FONT_PRESET_IDS = tuple(FONT_PRESETS.keys())
+WARN_PERCENT_CHOICES = (30, 40, 50)
+
+
 def load_config(path: Path) -> dict[str, Any]:
     if path.is_file():
         with path.open("r", encoding="utf-8-sig") as f:
@@ -35,6 +44,28 @@ def load_config(path: Path) -> dict[str, Any]:
 
 def save_config(path: Path, cfg: dict[str, Any]) -> None:
     path.write_text(json.dumps(cfg, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+
+
+def detect_font_preset(cfg: dict[str, Any]) -> str:
+    """Match config font sizes to a preset; default normal if custom."""
+    font = cfg.get("font") or {}
+    try:
+        current = {
+            "title_size": int(font.get("title_size", 70)),
+            "text_size_max": int(font.get("text_size_max", 55)),
+            "text_size_min": int(font.get("text_size_min", 35)),
+        }
+    except (TypeError, ValueError):
+        return "normal"
+    for name, sizes in FONT_PRESETS.items():
+        if current == sizes:
+            return name
+    return "normal"
+
+
+def apply_font_preset(cfg: dict[str, Any], preset: str) -> None:
+    name = preset if preset in FONT_PRESETS else "normal"
+    cfg.setdefault("font", {}).update(FONT_PRESETS[name])
 
 
 def merge_wizard_into_config(
@@ -50,6 +81,9 @@ def merge_wizard_into_config(
     bluetooth_enabled: bool = True,
     intro_options: list | None = None,
     locale: str | None = None,
+    font_preset: str | None = None,
+    shutdown_after_refresh: bool | None = None,
+    warn_percent: int | None = None,
 ) -> dict[str, Any]:
     cfg.setdefault("refresh", {})
     cfg["refresh"]["every"] = refresh_every
@@ -80,6 +114,20 @@ def merge_wizard_into_config(
         )
         cfg["intro_options"] = cleaned
         cfg["intro"] = cleaned[0]
+    if font_preset is not None:
+        apply_font_preset(cfg, font_preset)
+    if shutdown_after_refresh is not None:
+        cfg.setdefault("power", {})
+        cfg["power"]["shutdown_after_refresh"] = bool(shutdown_after_refresh)
+    if warn_percent is not None:
+        try:
+            pct = int(warn_percent)
+        except (TypeError, ValueError):
+            pct = 40
+        if pct not in WARN_PERCENT_CHOICES:
+            pct = 40
+        cfg.setdefault("battery", {})
+        cfg["battery"]["warn_percent"] = pct
     return cfg
 
 
@@ -108,6 +156,16 @@ def apply_all(
             "shows": bool(wizard.get("show_shows", True)),
         }
 
+    try:
+        warn_pct = int(wizard.get("warn_percent", 40))
+    except (TypeError, ValueError):
+        warn_pct = 40
+    if warn_pct not in WARN_PERCENT_CHOICES:
+        warn_pct = 40
+    font_preset = str(wizard.get("font_preset") or "normal")
+    if font_preset not in FONT_PRESETS:
+        font_preset = "normal"
+
     cfg = load_config(config_path)
     cfg = merge_wizard_into_config(
         cfg,
@@ -123,8 +181,12 @@ def apply_all(
         bluetooth_enabled=bool(wizard.get("bluetooth_enabled", True)),
         intro_options=wizard.get("intro_options"),
         locale=wizard.get("locale"),
+        font_preset=font_preset,
+        shutdown_after_refresh=bool(wizard.get("shutdown_after_refresh", False)),
+        warn_percent=warn_pct,
     )
     loc = locale_from_config(cfg)
+
 
     def tr(key: str, **kwargs: object) -> str:
         return t(key, loc, **kwargs)
@@ -147,6 +209,10 @@ def apply_all(
         log.append(tr("apply.decor", state="on" if bg.get("enabled") else "off"))
     enabled = [k for k, v in show.items() if v]
     log.append(tr("apply.content", keys=", ".join(enabled) if enabled else "—"))
+    log.append(tr("apply.font", preset=font_preset))
+    shut = bool((cfg.get("power") or {}).get("shutdown_after_refresh"))
+    log.append(tr("apply.shutdown", state="on" if shut else "off"))
+    log.append(tr("apply.warn_percent", pct=int((cfg.get("battery") or {}).get("warn_percent", 40))))
     log.append(
         tr(
             "apply.radios",

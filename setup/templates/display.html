@@ -50,6 +50,32 @@
         {{ t("display.decor_enable") }}
       </label>
     {% endif %}
+    <h3 class="subhead">{{ t("display.font") }}</h3>
+    <p class="muted">{{ t("display.font_hint") }}</p>
+    <label class="checkbox">
+      <input type="radio"
+             name="font_preset"
+             value="small"
+             {% if wizard.font_preset == 'small' %}
+               checked{% endif %} />
+      {{ t("display.font_small") }}
+    </label>
+    <label class="checkbox">
+      <input type="radio"
+             name="font_preset"
+             value="normal"
+             {% if wizard.font_preset != 'small' and wizard.font_preset != 'large' %}
+               checked{% endif %} />
+      {{ t("display.font_normal") }}
+    </label>
+    <label class="checkbox">
+      <input type="radio"
+             name="font_preset"
+             value="large"
+             {% if wizard.font_preset == 'large' %}
+               checked{% endif %} />
+      {{ t("display.font_large") }}
+    </label>
   </form>
 {% endblock %}
 {% block nav %}

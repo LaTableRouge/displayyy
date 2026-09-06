@@ -33,7 +33,10 @@
     {% if background_summary %}
       <li><strong>{{ t("done.decor") }}</strong> : {{ background_summary }}</li>
     {% endif %}
+    <li><strong>{{ t("done.font") }}</strong> : {{ font_summary }}</li>
     <li><strong>{{ t("done.intros") }}</strong> : {{ intros_summary }}</li>
+    <li><strong>{{ t("done.shutdown") }}</strong> : {{ shutdown_summary }}</li>
+    <li><strong>{{ t("done.warn") }}</strong> : {{ warn_summary }}</li>
   </ul>
   {% if wizard.hat_wake_editable %}
     <p class="muted">{{ t("done.hint_editable") }}</p>
