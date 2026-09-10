@@ -26,6 +26,8 @@ Icons only if UART read of `Vin` succeeds (not `unknown`).
 | Drop ≥ `warn_drop_percent_24h` (default 15) between last two samples within `warn_drop_hours` (36 h) | low icon + `~1j` (rapid drain) |
 | % OK and forecast OK | nothing |
 
+Icon / `~Nj` sit top-right (outside the text plate). After the background frame is drawn, that zone is sampled: clearly dark → white ink; clearly light → black ink; mixed (≈35–65 % dark) → mini white plate + black ink.
+
 ### Plug HAT USB-C to charge
 
 **Only the HAT USB-C port counts** (`Vin` ≥ `battery.uart.usb_voltage_threshold`). Pi PWR IN does **not** count as “charging” for icons / stay-on.

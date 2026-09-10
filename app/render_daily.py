@@ -637,34 +637,110 @@ def choose_intro(cfg: dict, today: dt.date) -> str:
     return str(cfg.get("intro") or fallback)
 
 
-def draw_battery_low_icon(draw: ImageDraw.ImageDraw, x: int, y: int, scale: int = 1) -> None:
+BATTERY_ICON_MARGIN_RIGHT = 180
+BATTERY_ICON_TOP = 60
+BATTERY_ICON_SCALE = 2
+# Fraction of dark pixels in the icon zone → choose ink / mini-plate.
+BATTERY_DARK_CLEAR = 0.65  # clearly dark → white ink
+BATTERY_DARK_LIGHT = 0.35  # clearly light → black ink
+# Between → mixed → white plate + black ink
+
+
+def battery_icon_origin(width: int) -> tuple[int, int, int]:
+    return width - BATTERY_ICON_MARGIN_RIGHT, BATTERY_ICON_TOP, BATTERY_ICON_SCALE
+
+
+def battery_area_bbox(
+    draw: ImageDraw.ImageDraw,
+    display: BatteryDisplay,
+    *,
+    width: int,
+    font: ImageFont.ImageFont,
+) -> tuple[int, int, int, int]:
+    """Bounding box covering icon (+ tip) and optional days-left label."""
+    icon_x, icon_y, scale = battery_icon_origin(width)
+    body = _battery_body_rect(icon_x, icon_y, scale)
+    tip_w = 4 * scale
+    x0, y0 = body[0], body[1]
+    x1, y1 = body[2] + tip_w, body[3]
+    if display.label:
+        label_w = text_width(draw, display.label, font)
+        label_x = icon_x - label_w - (8 * scale)
+        label_y = icon_y + (6 * scale)
+        lh = line_height(draw, font)
+        x0 = min(x0, label_x)
+        y0 = min(y0, label_y)
+        x1 = max(x1, label_x + label_w)
+        y1 = max(y1, label_y + lh)
+    pad = 6 * scale
+    return (x0 - pad, y0 - pad, x1 + pad, y1 + pad)
+
+
+def sample_region_dark_ratio(
+    img: Image.Image,
+    bbox: tuple[int, int, int, int],
+) -> float:
+    """Share of dark pixels (0) in bbox; 0.0 = all white, 1.0 = all black."""
+    x0, y0, x1, y1 = bbox
+    w, h = img.size
+    x0 = max(0, min(w - 1, x0))
+    y0 = max(0, min(h - 1, y0))
+    x1 = max(x0 + 1, min(w, x1))
+    y1 = max(y0 + 1, min(h, y1))
+    region = img.crop((x0, y0, x1, y1)).convert("L")
+    # Downsample for speed on large panels.
+    rw, rh = region.size
+    if rw * rh > 4000:
+        region = region.resize((max(1, rw // 4), max(1, rh // 4)))
+    pixels = list(region.getdata())
+    if not pixels:
+        return 0.0
+    dark = sum(1 for p in pixels if p < 128)
+    return dark / len(pixels)
+
+
+def resolve_battery_contrast(dark_ratio: float) -> tuple[int, bool]:
+    """Return (ink 0|255, use_white_plate)."""
+    if dark_ratio >= BATTERY_DARK_CLEAR:
+        return 255, False
+    if dark_ratio <= BATTERY_DARK_LIGHT:
+        return 0, False
+    return 0, True
+
+
+def draw_battery_low_icon(
+    draw: ImageDraw.ImageDraw, x: int, y: int, scale: int = 1, *, ink: int = 0
+) -> None:
     body = _battery_body_rect(x, y, scale)
     w, _h = body[2] - body[0], body[3] - body[1]
-    draw.rectangle(body, outline=0, width=max(1, scale))
-    _draw_battery_tip(draw, body, scale)
+    draw.rectangle(body, outline=ink, width=max(1, scale))
+    _draw_battery_tip(draw, body, scale, ink=ink)
     pad = 2 * scale
     draw.rectangle(
         (body[0] + pad, body[1] + pad, body[0] + (w * 2 // 10), body[3] - pad),
-        fill=0,
+        fill=ink,
     )
 
 
-def draw_battery_full_icon(draw: ImageDraw.ImageDraw, x: int, y: int, scale: int = 1) -> None:
+def draw_battery_full_icon(
+    draw: ImageDraw.ImageDraw, x: int, y: int, scale: int = 1, *, ink: int = 0
+) -> None:
     body = _battery_body_rect(x, y, scale)
-    _w, _h = body[2] - body[0], body[3] - body[1]
-    draw.rectangle(body, outline=0, width=max(1, scale))
-    _draw_battery_tip(draw, body, scale)
+    draw.rectangle(body, outline=ink, width=max(1, scale))
+    _draw_battery_tip(draw, body, scale, ink=ink)
     pad = 2 * scale
     draw.rectangle(
         (body[0] + pad, body[1] + pad, body[2] - pad, body[3] - pad),
-        fill=0,
+        fill=ink,
     )
 
 
-def draw_battery_charging_icon(draw: ImageDraw.ImageDraw, x: int, y: int, scale: int = 1) -> None:
+def draw_battery_charging_icon(
+    draw: ImageDraw.ImageDraw, x: int, y: int, scale: int = 1, *, ink: int = 0
+) -> None:
     body = _battery_body_rect(x, y, scale)
-    draw.rectangle(body, outline=0, width=max(1, scale))
-    _draw_battery_tip(draw, body, scale)
+    draw.rectangle(body, outline=ink, width=max(1, scale))
+    _draw_battery_tip(draw, body, scale, ink=ink)
     cx = (body[0] + body[2]) // 2
     cy = (body[1] + body[3]) // 2
     s = 4 * scale
@@ -677,11 +753,12 @@ def draw_battery_charging_icon(draw: ImageDraw.ImageDraw, x: int, y: int, scale:
             (cx - s, cy - s // 2),
             (cx - s // 3, cy - s // 2),
         ],
-        fill=0,
+        fill=ink,
     )
 
 
 def draw_battery_area(
+    img: Image.Image,
     draw: ImageDraw.ImageDraw,
     display: BatteryDisplay,
     *,
@@ -690,20 +767,27 @@ def draw_battery_area(
 ) -> None:
     if not display.show:
         return
-    icon_x, icon_y, icon_scale = width - 180, 60, 2
+    icon_x, icon_y, icon_scale = battery_icon_origin(width)
+    bbox = battery_area_bbox(draw, display, width=width, font=font)
+    dark_ratio = sample_region_dark_ratio(img, bbox)
+    ink, use_plate = resolve_battery_contrast(dark_ratio)
+    if use_plate:
+        draw.rectangle(bbox, fill=255, outline=0, width=max(1, icon_scale))
+        ink = 0
+
     if display.icon == "absent":
-        draw_battery_absent_icon(draw, icon_x, icon_y, scale=icon_scale)
+        draw_battery_absent_icon(draw, icon_x, icon_y, scale=icon_scale, ink=ink)
     elif display.icon == "full":
-        draw_battery_full_icon(draw, icon_x, icon_y, scale=icon_scale)
+        draw_battery_full_icon(draw, icon_x, icon_y, scale=icon_scale, ink=ink)
     elif display.icon == "charging":
-        draw_battery_charging_icon(draw, icon_x, icon_y, scale=icon_scale)
+        draw_battery_charging_icon(draw, icon_x, icon_y, scale=icon_scale, ink=ink)
     else:
-        draw_battery_low_icon(draw, icon_x, icon_y, scale=icon_scale)
+        draw_battery_low_icon(draw, icon_x, icon_y, scale=icon_scale, ink=ink)
 
     if display.label:
         label_x = icon_x - text_width(draw, display.label, font) - (8 * icon_scale)
         label_y = icon_y + (6 * icon_scale)
-        draw.text((label_x, label_y), display.label, fill=0, font=font)
+        draw.text((label_x, label_y), display.label, fill=ink, font=font)
 
 
 def _battery_body_rect(x: int, y: int, scale: int) -> tuple[int, int, int, int]:
@@ -712,23 +796,33 @@ def _battery_body_rect(x: int, y: int, scale: int) -> tuple[int, int, int, int]:
 
 
 def _draw_battery_tip(
-    draw: ImageDraw.ImageDraw, body: tuple[int, int, int, int], scale: int
+    draw: ImageDraw.ImageDraw,
+    body: tuple[int, int, int, int],
+    scale: int,
+    *,
+    ink: int = 0,
 ) -> None:
     x0, y0, x1, y1 = body
     h = y1 - y0
     tip_w = 4 * scale
-    draw.rectangle((x1, y0 + (h // 3), x1 + tip_w, y0 + (2 * h // 3)), outline=0, fill=0)
+    draw.rectangle(
+        (x1, y0 + (h // 3), x1 + tip_w, y0 + (2 * h // 3)),
+        outline=ink,
+        fill=ink,
+    )
 
 
-def draw_battery_absent_icon(draw: ImageDraw.ImageDraw, x: int, y: int, scale: int = 1) -> None:
+def draw_battery_absent_icon(
+    draw: ImageDraw.ImageDraw, x: int, y: int, scale: int = 1, *, ink: int = 0
+) -> None:
     """Battery outline with X — no cell connected."""
     body = _battery_body_rect(x, y, scale)
-    draw.rectangle(body, outline=0, width=max(1, scale))
-    _draw_battery_tip(draw, body, scale)
+    draw.rectangle(body, outline=ink, width=max(1, scale))
+    _draw_battery_tip(draw, body, scale, ink=ink)
     pad = 5 * scale
     x0, y0, x1, y1 = body
-    draw.line((x0 + pad, y0 + pad, x1 - pad, y1 - pad), fill=0, width=max(2, scale))
-    draw.line((x1 - pad, y0 + pad, x0 + pad, y1 - pad), fill=0, width=max(2, scale))
+    draw.line((x0 + pad, y0 + pad, x1 - pad, y1 - pad), fill=ink, width=max(2, scale))
+    draw.line((x1 - pad, y0 + pad, x0 + pad, y1 - pad), fill=ink, width=max(2, scale))
 
 
 def list_sequence_frames(sequence_dir: Path) -> list[Path]:
@@ -896,7 +990,7 @@ def build_image(
             y += gap_after
 
     battery_font = load_font(max(22, int(cfg["font"]["text_size_min"]) - 6))
-    draw_battery_area(draw, battery_display, width=width, font=battery_font)
+    draw_battery_area(img, draw, battery_display, width=width, font=battery_font)
     return img
 
 
